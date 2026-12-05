@@ -76,7 +76,7 @@ void deliver_part(const Parts &parts,unsigned part) {
 }
 void all(const Parts &parts) {for(unsigned i=0;i<7;++i)deliver_part(parts,i);}
 int main() {
-    static_assert(kProtocolVersion==65 && kAuthorityWorldParts==24);
+    static_assert(kProtocolVersion==72 && kAuthorityWorldParts==46);
     // The host-owned item switch travels in the existing setup word. Exercise
     // real validation and dispatch, including unknown bits and older clients.
     constexpr unsigned disabled_bit=rr64::local_race_options::mk64_items_disabled_bit;
@@ -95,7 +95,7 @@ int main() {
         check(g_session.game_setup.revision==8);
         check(g_session.game_setup.race_options==bits);
         setup.header.sequence=2;setup.game_setup.revision=9;
-        setup.game_setup.race_options=bits|(1u<<28);
+        setup.game_setup.race_options=bits|(1u<<29);
         deliver(setup);
         check(g_session.game_setup.revision==8);
         check(g_session.game_setup.race_options==bits);
@@ -109,8 +109,8 @@ int main() {
         check(g_session.game_setup.revision==9);
         check(g_session.game_setup.race_options==(bits^disabled_bit));
     }
-    check(sizeof(AuthorityMk64RidersPacket)==904);
-    check(sizeof(AuthorityMk64ObjectsPacket)==940);
+    check(sizeof(AuthorityMk64RidersPacket)==908);
+    check(sizeof(AuthorityMk64ObjectsPacket)==944);
     client();const auto frame=sample();check(item::valid(frame.mk64_items));const auto packet=parts(frame);
     // Every ordering uses the real endpoint/session dispatcher and completion
     // path; intermediate effects, inventory, and projectiles remain invisible.
@@ -145,7 +145,7 @@ int main() {
         case 6:bad.meta.enabled=0;break;
         case 7:bad.meta.random=0;break;
         case 8:bad.meta.clock=30000001;break;
-        case 9:bad.world_mask|=1u<<31;break;
+        case 9:bad.world_mask|=1ull<<63;break;
         case 10:bad.payload_mask=1u<<14;break;
         case 11:bad.riders[13].last_use=121;break;
         case 12:bad.riders[13].hit_until=1921;break;

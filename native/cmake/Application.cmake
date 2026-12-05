@@ -117,6 +117,14 @@ if(RR64_EXPERIMENTAL_COURSE)
     target_include_directories(RoadRash64Recompiled PRIVATE "${N64MODERN_RUNTIME_ROOT}/thirdparty")
 endif()
 
+target_compile_definitions(RoadRash64Recompiled PRIVATE RR64_EXTREME_TRAFFIC=1)
+target_compile_definitions(RecompiledFuncs PRIVATE RR64_EXTREME_TRAFFIC=1)
+target_sources(RoadRash64Recompiled PRIVATE src/rr64_traffic_capacity_test.cpp)
+if(RR64_TRAFFIC_CAPACITY_TEST)
+    target_compile_definitions(RoadRash64Recompiled PRIVATE RR64_TRAFFIC_CAPACITY_TEST=1)
+    target_compile_definitions(RecompiledFuncs PRIVATE RR64_TRAFFIC_CAPACITY_TEST=1)
+endif()
+
 # Config::load_config exposes the runtime's JSON type in its callback ABI.
 # RT64 ships a different JSON version; use librecomp's header for this caller
 # in both course-enabled and ordinary builds, without changing RT64's headers.

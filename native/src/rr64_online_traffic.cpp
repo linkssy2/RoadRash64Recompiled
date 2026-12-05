@@ -38,7 +38,11 @@ bool observe(unsigned char *m,world_sync::Snapshot &s) {
     return world_sync::capture_traffic(m,authoritative.round,authoritative.tick,s);
 }
 unsigned spawn(unsigned char *m,recomp_context &parent,const world_sync::Traffic &v) {
-    if(word(m,0x800a6528)>=world_sync::capacity || !v.motion_valid) return 0;
+    const unsigned count = word(m,0x800a6528);
+    if(count>=world_sync::capacity || count>=rr64::traffic::storage(m) || !v.motion_valid) return 0;
+#ifdef RR64_EXTREME_TRAFFIC
+    if(count>=rr64_test_traffic_spawn_boundary(m,count)) return 0;
+#endif
     const unsigned sp=static_cast<unsigned>(parent.r29);
     if(sp<1024 || !engine::valid_guest_range(sp-1024,1024)) return 0;
     // Private call context and scratch above the child stack: generated guest

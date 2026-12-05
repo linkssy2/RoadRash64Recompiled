@@ -10,6 +10,7 @@
 #include "rr64_race_end_trace.hpp"
 #include "rr64_custom_cop.hpp"
 #include "rr64_thrash_options.hpp"
+#include "rr64_traffic_capacity_test.hpp"
 #include "rr64_race_pack_menu.hpp"
 #include "rr64_online_terrain.hpp"
 #include "rr64_highlights.hpp"

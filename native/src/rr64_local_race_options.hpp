@@ -41,8 +41,10 @@ constexpr unsigned course_music_bit(std::string_view course) {
     return 0;
 }
 constexpr bool valid_online_options(unsigned bits) {
-    return bits <= 0x0FFFFFFFu && (bits & 15u) <= 10u;
+    return bits <= 0x1FFFFFFFu && (bits & 15u) <= 10u;
 }
+inline constexpr unsigned extreme_traffic_bit = 1u << 28;
+bool extreme_traffic();
 // An unset bit preserves ON for existing presets and setup snapshots.
 inline constexpr unsigned mk64_items_disabled_bit = 1u << 27;
 // Live UI/gameplay only. Private physics uses its bound historical item state.

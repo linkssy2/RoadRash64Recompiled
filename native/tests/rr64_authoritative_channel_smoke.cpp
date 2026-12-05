@@ -72,7 +72,7 @@ int main(){
  hostFrame.cop_mode=1;hostFrame.outcomes[13].role=7;hostFrame.outcomes[13].busts=4;hostFrame.outcomes[13].siren=1;
  hostFrame.outcomes[13].finished=1;
  hostFrame.outcomes[13].progress={0.25f,120.f,950.f};hostFrame.outcomes[13].progress_gate=2;
- for(unsigned i:{0u,19u}){
+ for(unsigned i=0;i<rr64::world_sync::capacity;++i){
   auto &car=hostFrame.traffic[i];car.active=car.motion_valid=1;car.id=i+100;car.kind=1;car.model=0xd8;
   car.position[0]=float(i+500);car.motion[0]=car.position[0];
  }
@@ -83,7 +83,7 @@ int main(){
  wrongFrame=hostFrame;wrongFrame.timing.substeps=3;check(!authority_publish_frame(wrongFrame));
  wrongFrame=hostFrame;wrongFrame.timing.bits[0]=0x7fc00000;check(!authority_publish_frame(wrongFrame));
  wrongFrame=hostFrame;wrongFrame.outcomes[13].siren=2;check(!authority_publish_frame(wrongFrame));
- wrongFrame=hostFrame;wrongFrame.traffic[19].id=wrongFrame.traffic[0].id;check(!authority_publish_frame(wrongFrame));
+ wrongFrame=hostFrame;wrongFrame.traffic[63].id=wrongFrame.traffic[0].id;check(!authority_publish_frame(wrongFrame));
  check(authority_publish_frame(hostFrame));check(!authority_publish_frame(hostFrame));
  check(start_winsock_locked());SOCKET receiver=socket(AF_INET,SOCK_DGRAM,IPPROTO_UDP);
  sockaddr_in address{};address.sin_family=AF_INET;address.sin_addr.s_addr=htonl(INADDR_LOOPBACK);

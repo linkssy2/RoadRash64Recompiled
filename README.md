@@ -1,4 +1,4 @@
-# Road Rash 64 Recompiled — 1.5.0
+# Road Rash 64 Recompiled — 1.5.1
 
 An unofficial PC recompilation. **Bring your own Road Rash 64 USA v1.0 ROM.**
 Windows and experimental native Linux builds. An x86-64 CPU with AVX support is required; AVX2 is optional.
@@ -20,7 +20,7 @@ For Linux requirements or AppImage startup help, see [Linux help](docs/LINUX_EXP
 - Start with **50–60% Draw Distance**. At 100%, the entire map can load and reduce performance, especially in multiplayer.
 - Install the separate **texture mod** or **More Characters** download through **Settings → Mods**. Extract the texture ZIP first to obtain its RTZ.
 - For MK64 tracks, use the importer in **Settings → Mods** and supply your own supported Mario Kart 64 USA ROM. No ROMs or converted tracks are included.
-- MK64 tracks/items and online play remain experimental. Online players need matching builds (protocol **68**) and matching imported packs.
+- **Extreme Traffic** adds denser traffic with room for up to 64 cars in solo Thrash, local multiplayer and online races. Big Game and Big Game Co-op retain their existing traffic rules. See [Extreme Traffic](docs/extreme-traffic.md) for verification limits.- MK64 tracks/items and online play remain experimental. Online players need matching builds (protocol **72**) and matching imported packs.
 
 ## Help and details
 

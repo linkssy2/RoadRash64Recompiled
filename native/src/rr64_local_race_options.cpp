@@ -199,6 +199,14 @@ void toggle_course_music(std::string_view course) {
     // existing solo/local/session ownership and all unrelated gameplay bits.
     save((bits & course_music_mask) ? bits & ~course_music_mask : bits | course_music_mask);
 }
+bool extreme_traffic() {
+    if (rr64::campaign_coop::enabled.load()) return false;
+    if (rr64::netplay::get_physics_rules().active)
+        return (online_saved.load() & extreme_traffic_bit) != 0;
+    if (rr64_thrash_options_active())
+        return (solo_saved.load() & extreme_traffic_bit) != 0;
+    return rr64::local_players::active.load() && local_traffic.load() == 4;
+}
 unsigned thrash_options() { return solo_saved.load(std::memory_order_acquire); }
 void set_thrash_options(unsigned bits) {
     bits &= ~mk64_items_disabled_bit;
@@ -239,8 +247,8 @@ void initialize(const std::filesystem::path &directory) {
     {
         unsigned version = 0, bits = 0, stock = unknown_thrash_stock;
         std::ifstream solo_file(solo_settings_path);
-        if (solo_file >> version >> bits >> stock && (version == 1 || version == 2) &&
-            bits <= (version == 1 ? 2047u : 0x07FFFFFFu) && valid_online_options(bits) &&
+        if (solo_file >> version >> bits >> stock && (version >= 1 && version <= 3) &&
+            bits <= (version == 1 ? 2047u : version == 2 ? 0x07FFFFFFu : 0x17FFFFFFu) && valid_online_options(bits) &&
             (valid_thrash_stock(stock) || stock == unknown_thrash_stock)) {
             solo_saved.store(bits, std::memory_order_release);
             solo_stock.store(stock, std::memory_order_release);
@@ -261,17 +269,17 @@ void initialize(const std::filesystem::path &directory) {
             // Preserve the old Off/full-field and Match Track/Level 1 choices.
             saved.store((bits & 1 ? 10u : 0u) | (((bits >> 1) & 3) << 4) | ((bits & 8) ? 64u : 0u));
             revision.fetch_add(1);
-        } else if ((version >= 2 && version <= 7) &&
+        } else if ((version >= 2 && version <= 8) &&
                    bits <= (version == 2   ? 511u
                             : version == 3 ? 1023u
                             : version == 4 ? 2047u : 0x07FFFFFFu) &&
                    (bits & 15) <= 10) {
             saved.store(bits);
             unsigned traffic = 1;
-            if (version >= 6 && file >> traffic && traffic <= (version == 6 ? 1u : 3u))
+            if (version >= 6 && file >> traffic && traffic <= (version == 6 ? 1u : version == 7 ? 3u : 4u))
                 local_traffic.store(traffic);
             unsigned police = 3;
-            if (version == 7 && file >> police && police <= 3)
+            if (version >= 7 && file >> police && police <= 3)
                 local_police.store(police);
         }
     }
@@ -297,7 +305,7 @@ void flush() {
     const unsigned solo_current = solo_revision.load(std::memory_order_acquire);
     if (solo_current != solo_written_revision) {
         std::ofstream file(solo_settings_path, std::ios::trunc);
-        file << "2 " << solo_saved.load(std::memory_order_acquire) << ' '
+        file << "3 " << solo_saved.load(std::memory_order_acquire) << ' '
              << solo_stock.load(std::memory_order_acquire) << '\n';
         file.close();
         if (file)
@@ -307,7 +315,7 @@ void flush() {
     if (!initialized || current == written_revision)
         return;
     std::ofstream file(settings_path, std::ios::trunc);
-    file << "7 " << saved.load(std::memory_order_acquire) << ' '
+    file << "8 " << saved.load(std::memory_order_acquire) << ' '
          << local_traffic.load(std::memory_order_acquire) << ' '
          << local_police.load(std::memory_order_acquire) << '\n';
     file.close();
@@ -467,10 +475,22 @@ extern "C" int rr64_local_options_input(unsigned char *rdram) {
         }
         return 1;
     }
+    if (rr64::netplay::get_status().active && row == 6 && !mk64_items_row) {
+        if (buttons) {
+            const unsigned value = bits & rr64::local_race_options::extreme_traffic_bit
+                ? 2u : unsigned(read(rdram, 0x8009EAD8) != 0);
+            const unsigned next = (value + ((buttons & 0x40) ? 1u : 2u)) % 3u;
+            save((bits & ~rr64::local_race_options::extreme_traffic_bit) |
+                 (next == 2 ? rr64::local_race_options::extreme_traffic_bit : 0u));
+            write(rdram, 0x8009EAD8, next != 0);
+            write(rdram, layout::menu_dirty, 1);
+        }
+        return 1;
+    }
     // Skip the stock mutually-exclusive traffic/pedestrian input handlers.
     if (offline_multiplayer() && (row == 6 || row == 7) && buttons) {
         if (row == 6) {
-            const unsigned value = (local_traffic.load() + ((buttons & 0x40) ? 1u : 3u)) & 3u;
+            const unsigned value = (local_traffic.load() + ((buttons & 0x40) ? 1u : 4u)) % 5u;
             local_traffic.store(value);
             revision.fetch_add(1);
             write(rdram, 0x8009EAD8, value != 0);
@@ -569,9 +589,12 @@ extern "C" void rr64_local_options_text(unsigned char *rdram, unsigned row, unsi
                                                 : (bits & 1024u ? "AI Cops: On" : "AI Cops: Off"));
     }
     if (row == 6 && offline_multiplayer() && !mk64_items_row) {
-        static constexpr const char *labels[] = {"No Traffic", "Light Traffic", "Some Traffic", "Heavy Traffic"};
+        static constexpr const char *labels[] = {"No Traffic", "Light Traffic", "Some Traffic", "Heavy Traffic", "Extreme Traffic"};
         text(rdram, buffer, labels[local_traffic.load()]);
     }
+    if (row == 6 && rr64::netplay::get_status().active && !mk64_items_row)
+        text(rdram, buffer, bits & rr64::local_race_options::extreme_traffic_bit
+            ? "Extreme Traffic" : read(rdram, 0x8009EAD8) ? "Traffic" : "No Traffic");
     if (row == 9)
         text(rdram, buffer, bits & 512u ? "Custom Cop Mode: On" : "Custom Cop Mode: Off");
     if (row == 8) {
@@ -617,7 +640,7 @@ extern "C" void rr64_local_options_race(unsigned char *rdram) {
         // Match solo Thrash's native hardware profiles (80026268..800262C4).
         unsigned short reduced_profile = 0;
         read_u16(rdram, 0x800A4F28, reduced_profile);
-        constexpr float traffic_density[2][4] = {{0.f, 1.5f, 5.f, 9.f}, {0.f, 1.5f, 2.5f, 4.f}};
+        constexpr float traffic_density[2][5] = {{0.f, 1.5f, 5.f, 9.f, 64.f}, {0.f, 1.5f, 2.5f, 4.f, 64.f}};
         write_float(rdram, 0x800D855C, police_density[police]);
         write_float(rdram, 0x800D8560, traffic_density[reduced_profile != 0][local_traffic.load()]);
         // Pedestrians use the adjoining solo profile table (800261C0..8002621C).
@@ -649,6 +672,8 @@ extern "C" void rr64_local_options_thrash_race(unsigned char *rdram) {
     write(rdram, layout::humans, 1);
     rr64_local_options_race(rdram);
     rr64_local_options_thrash_roster(rdram);
+    if (rr64::local_race_options::extreme_traffic())
+        write_float(rdram, 0x800D8560, 64.f);
 }
 extern "C" unsigned rr64_local_bike_level(unsigned original) {
     return race_bike_choice && local() ? race_bike_choice - 1 : original;

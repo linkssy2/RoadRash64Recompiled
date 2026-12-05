@@ -48,6 +48,31 @@ renamed = []
 # by the native helper, allowing a black-screen run to identify the exact guest
 # initialization call that did not return.
 hook = [
+    # Extreme Traffic and private capacity verification share the pool-owned
+    # appended roster. Menu selection controls admission. Preserve the original
+    # 4 MiB eight-car profile and unrelated boot allocation counts.
+    { func = "func_80046030", before_vram = 0x80046138, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nrr64_test_traffic_prepare(rdram);\n#endif\n" },
+    # a1 is still in 32-byte units before the jal's delay-slot shift.
+    { func = "func_80046030", before_vram = 0x80046150, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r5 = (int32_t)rr64_test_traffic_allocation_units(rdram, (unsigned)ctx->r5);\n#endif\n" },
+    { func = "func_80046030", before_vram = 0x80046168, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nrr64_test_traffic_initialize(rdram, (unsigned)ctx->r2);\n#endif\n" },
+    # This first materialization is a call delay slot: adjust its source before
+    # the jal, then retain the generated delay-slot instruction unchanged.
+    { func = "func_80052BFC", before_vram = 0x80052CB4, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_80068E20", before_vram = 0x800691A4, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006AFFC", before_vram = 0x8006B524, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r9 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006BA88", before_vram = 0x8006BB68, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r3 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006CF60", before_vram = 0x8006D390, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006DB58", before_vram = 0x8006E028, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006E3D4", before_vram = 0x8006E3F0, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_80076290", before_vram = 0x80076494, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_80076290", before_vram = 0x80076940, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (int32_t)(rr64_test_traffic_table(rdram) - 0x76E0u);\n#endif\n" },
+    { func = "func_8006CF60", before_vram = 0x8006D3A0, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (unsigned)ctx->r21 < rr64_test_traffic_storage(rdram);\n#endif\n" },
+    { func = "func_8006DB58", before_vram = 0x8006E038, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (unsigned)ctx->r6 < rr64_test_traffic_storage(rdram);\n#endif\n" },
+    { func = "func_8006E3D4", before_vram = 0x8006E454, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r2 = (unsigned)ctx->r8 < rr64_test_traffic_storage(rdram);\n#endif\n" },
+    { func = "func_8006BFF4", before_vram = 0x8006C030, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nctx->r3 = (int32_t)rr64_test_traffic_spawn_boundary(rdram, (unsigned)ctx->r4);\n#endif\n" },
+    # Explicit unattended test scenario; preserve the demo AI, route and camera.
+    { func = "func_80072068", before_vram = 0x800721A8, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nrr64_test_traffic_demo(rdram);\n#endif\n" },
+    { func = "func_8006DB58", before_vram = 0x8006DC4C, text = "\n#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)\nrr64_test_traffic_local(rdram);\n#endif\n" },
     # Keep downward wheel-support force from increasing with update frequency.
     { func = "func_800458F0", before_vram = 0x80045958, text = "rr64_ground_contact_timing(rdram, ctx);" },
     # Downward alignment must use the same timing basis as wheel support.
@@ -509,7 +534,7 @@ hook = [
     { func = "func_8004F398", text = "if (rr64_police_waiting(rdram, (unsigned)ctx->r4)) { ctx->r2 = 0; return; }" },
     { func = "func_8006B740", text = "if (!rr64_police_spawn_allowed(rdram, ctx)) { ctx->r2 = 0; return; } rr64_trace_population(rdram, 1);" },
     { func = "func_8006B740", before_vram = 0x8006B9B4, text = "rr64_trace_population(rdram, 2);" },
-    { func = "func_8006BFF4", text = "if (rr64_online_traffic_owned()) return; ctx->f12.u32l = rr64_traffic_spawn_distance(rdram, ctx->f12.u32l);" },
+    { func = "func_8006BFF4", text = "if (rr64_online_traffic_owned()) return;\n#ifdef RR64_EXTREME_TRAFFIC\nunsigned rr64_birth_original = ctx->f12.u32l;\n#endif\nctx->f12.u32l = rr64_traffic_spawn_distance(rdram, ctx->f12.u32l);\n#ifdef RR64_EXTREME_TRAFFIC\nif (!rr64_extreme_traffic_birth(rdram, rr64_birth_original, &ctx->f12.u32l)) return;\n#endif\n" },
     { func = "func_8005F070", before_vram = 0x8005F13C, text = "rr64_world_observe_roots(rdram, 5);" },
     { func = "func_8000A550", before_vram = 0x8000A7AC, text = "ctx->r3 = S32(rr64_combined_video_callback(rdram, ctx->r3));" },
     { func = "func_800167BC", before_vram = 0x80016888, text = "rr64_world_camera_far(rdram, ctx);" },

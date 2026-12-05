@@ -31,7 +31,7 @@ bool enable_authority_locked(unsigned round,unsigned humans) {
     g_session.authority_sent={};g_session.hits={};return true;
 }
 // Rider-first and traffic-first delivery use the same bounded assembly.
-AuthorityAssembly *authority_assembly_locked(const authority::Stamp &stamp,unsigned riders,unsigned world){
+AuthorityAssembly *authority_assembly_locked(const authority::Stamp &stamp,unsigned riders,std::uint64_t world){
     if(stamp.round!=g_session.authority_round || !stamp.tick || stamp.tick<=g_session.authority_frame.stamp.tick)return nullptr;
     auto &a=g_session.authority_assemblies[stamp.tick%g_session.authority_assemblies.size()];
     if(a.frame.stamp.tick>stamp.tick)return nullptr;
@@ -78,7 +78,7 @@ bool handle_authority_locked(const std::uint8_t *bytes,int size,unsigned sender,
         const auto &p=*reinterpret_cast<const AuthorityStatePacket*>(bytes);
         if(p.stamp.round!=g_session.authority_round || !p.stamp.tick || p.part>=kAuthorityParts ||
            (p.payload_mask>>kMaximumPlayers) || !p.world_mask || (p.world_mask>>kAuthorityWorldParts) ||
-           !((p.payload_mask?p.payload_mask:1u)&(1u<<p.part)) ||
+           !((p.payload_mask?p.payload_mask:1u)&(1ull<<p.part)) ||
            p.stamp.tick<=g_session.authority_frame.stamp.tick || !authority::valid_timing(p.timing) ||
            p.cop_mode>1 || !std::isfinite(p.cop_win_age) || p.cop_win_age < -1)return true;
         // Validate before allocating or changing an in-flight assembly.
@@ -100,22 +100,22 @@ bool handle_authority_locked(const std::uint8_t *bytes,int size,unsigned sender,
         }
         if(assembly.frame.timing!=p.timing || assembly.frame.cop_mode!=p.cop_mode || assembly.frame.cop_win_age!=p.cop_win_age)return true;
         // A repeated part is immutable. Never mix two versions of one host tick.
-        if(assembly.mask&(1u<<p.part))return true;
+        if(assembly.mask&(1ull<<p.part))return true;
         for(unsigned i=0;i<count;++i){assembly.frame.riders[first+i]=states[i];assembly.frame.outcomes[first+i]=p.outcomes[i];assembly.frame.dynamics[first+i]=p.dynamics[i];}
-        assembly.mask|=1u<<p.part;
+        assembly.mask|=1ull<<p.part;
         complete_authority_assembly_locked(assembly);
     } else if(is_client_locked() && g_session.authoritative && type==PacketType::AuthorityWorld && size==sizeof(AuthorityWorldPacket)) {
         const auto &p=*reinterpret_cast<const AuthorityWorldPacket*>(bytes);
         if(p.part>=world_sync::batches || !p.world_mask || (p.world_mask>>kAuthorityWorldParts) ||
-           !(p.world_mask&(1u<<p.part)) || (p.payload_mask>>kMaximumPlayers))return true;
+           !(p.world_mask&(1ull<<p.part)) || (p.payload_mask>>kMaximumPlayers))return true;
         for(unsigned i=0;i<p.traffic.size();++i)
             if(!world_sync::valid(p.traffic[i]) ||
                (p.part*world_sync::batch_size+i>=world_sync::capacity && p.traffic[i].active))return true;
         auto *pending=authority_assembly_locked(p.stamp,p.payload_mask,p.world_mask);
-        if(!pending || (pending->received_world&(1u<<p.part)))return true;
+        if(!pending || (pending->received_world&(1ull<<p.part)))return true;
         for(unsigned i=0;i<p.traffic.size() && p.part*world_sync::batch_size+i<world_sync::capacity;++i)
             pending->frame.traffic[p.part*world_sync::batch_size+i]=p.traffic[i];
-        pending->received_world|=1u<<p.part;
+        pending->received_world|=1ull<<p.part;
         complete_authority_assembly_locked(*pending);
     } else if(is_client_locked() && g_session.authoritative && type==PacketType::AuthorityItems && size==sizeof(AuthorityItemsPacket)) {
         const auto &p=*reinterpret_cast<const AuthorityItemsPacket*>(bytes);
@@ -137,7 +137,7 @@ bool handle_authority_locked(const std::uint8_t *bytes,int size,unsigned sender,
             if(!valid_course_hazard_pose(p.poses[i]) ||
                (p.part*kHazardsPerPacket+i>=p.count && p.poses[i]!=CourseHazardPose{}))return true;
         auto *pending=authority_assembly_locked(p.stamp,p.payload_mask,p.world_mask);
-        const unsigned bit=1u<<(kAuthorityHazardFirst+p.part);
+        const std::uint64_t bit=1ull<<(kAuthorityHazardFirst+p.part);
         if(!pending || (pending->received_world&bit))return true;
         auto &hazards=pending->frame.course_hazards;
         if(hazards.count && (hazards.count!=p.count || hazards.clock!=p.clock))return true;
@@ -168,7 +168,7 @@ bool handle_authority_locked(const std::uint8_t *bytes,int size,unsigned sender,
         if(!valid_mk64_metadata(p.meta) || !g_session.game_setup.course.version ||
            p.part>=kMk64ObjectParts || !(p.world_mask&kAuthorityMk64RidersBit) ||
            (p.world_mask>>kAuthorityWorldParts) || (p.payload_mask>>kMaximumPlayers))return true;
-        const unsigned bit=1u<<(kAuthorityMk64First+1+p.part);
+        const std::uint64_t bit=1ull<<(kAuthorityMk64First+1+p.part);
         if(!(p.world_mask&bit))return true;
         bool populated=false;
         for(unsigned i=0;i<kMk64ObjectsPerPacket;++i) {
@@ -253,14 +253,14 @@ void service_authority_locked(Clock::time_point now) {
             }
         const auto &items=g_session.authority_frame.mk64_items;
         if(g_session.authority_frame.stamp.tick && items.enabled) {
-            const unsigned mask=authority_world_mask(g_session.authority_frame);
+            const std::uint64_t mask=authority_world_mask(g_session.authority_frame);
             AuthorityMk64RidersPacket riders{};initialize_packet(riders,PacketType::AuthorityMk64Riders);
             riders.stamp=g_session.authority_frame.stamp;riders.payload_mask=payload_mask;riders.world_mask=mask;
             riders.meta=mk64_metadata(items);riders.riders=items.riders;
             for(unsigned peer=1;peer<kMaximumPlayers;++peer)if(g_session.peers[peer].connected)
                 send_packet_locked(riders,g_session.peers[peer].endpoint);
             for(unsigned part=0;part<kMk64ObjectParts;++part) {
-                if(!(mask&(1u<<(kAuthorityMk64First+1+part))))continue;
+                if(!(mask&(1ull<<(kAuthorityMk64First+1+part))))continue;
                 AuthorityMk64ObjectsPacket objects{};initialize_packet(objects,PacketType::AuthorityMk64Objects);
                 objects.stamp=riders.stamp;objects.payload_mask=payload_mask;objects.world_mask=mask;
                 objects.part=part;objects.meta=riders.meta;

@@ -221,8 +221,8 @@ void driver(unsigned char*m,const TrafficAssets&assets) {
               0x80000000+extended_blocks[0].first+r.target_offset,
               "material clock rewind ignores advanced live epoch");
     for(unsigned i=2;i<cars.size();++i){cars[i]=cars[0];cars[i].id=0xf0000000u+i;}
-    frame(m,1,222);check(draw_traffic(m,cars),"expanded forty-car historic roster renders");
-    check(traffic_statistics().cars==20,"last traffic slots are not dropped from highlights");
+    frame(m,1,222);check(draw_traffic(m,cars),"expanded historic roster renders");
+    check(traffic_statistics().cars==cars.size(),"last traffic slots are not dropped from highlights");
     const auto warm_start=std::chrono::steady_clock::now();for(unsigned i=0;i<1000;++i)check(prepare_traffic(m),"warm prepare remains ready");
     const auto warm=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-warm_start).count();
     check(extended_blocks.size()==2,"repeated replay/race preparation does not grow allocations");

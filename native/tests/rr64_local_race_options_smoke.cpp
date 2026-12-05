@@ -49,6 +49,10 @@ extern "C" void func_8006B740(unsigned char* rdram,recomp_context* ctx) {
 extern "C" void func_80056084(unsigned char*,recomp_context*) { ++voices; }
 int main(int argc, char** argv) {
     using namespace rr64::local_race_options;
+    if (argc == 3 && std::strcmp(argv[2], "extreme-preset") == 0) {
+        initialize(argv[1]); rr64::local_players::active.store(true);
+        return extreme_traffic() && (thrash_options() & extreme_traffic_bit) ? 0 : 1;
+    }
     if (argc == 5) {
         initialize(argv[1]);
         return cpu_weapon(false)==unsigned(std::atoi(argv[2])) &&
@@ -256,7 +260,7 @@ int main(int argc, char** argv) {
     ok &= get(ai_pool+5*4)==3 && get(ai_pool+7*4)==2 && ai_context.r21==2;
     put(layout::menu_buttons, 0x20); rr64_local_options_input(rdram); // back to No Cops
     ok &= valid_online_options(512u|1024u|10u) && valid_online_options(2048u) &&
-          valid_online_options(mk64_items_disabled_bit) && !valid_online_options(0x10000000u);
+          valid_online_options(mk64_items_disabled_bit) && !valid_online_options(0x20000000u);
     reset_online();ok &= !(online_options()&1024u);
     apply_online_options(512u|1024u);ok &= online_options()==1536u;
     // Appended cop slot follows the effective bike list, not the map's list.
@@ -600,7 +604,7 @@ int main(int argc, char** argv) {
     check_solo(thrash_options() == solo_preset, "online item rule is stripped from solo preset");
     check_solo(mk64_items_enabled() == items_before_solo_preset,
                "solo preset cannot change remembered item preference");
-    for (unsigned invalid : {11u, 15u, 0x10000000u, 0xFFFFFFFFu}) {
+    for (unsigned invalid : {11u, 15u, 0x20000000u, 0xFFFFFFFFu}) {
         set_thrash_options(invalid);
         check_solo(thrash_options() == solo_preset, "invalid solo bits do not replace preset");
     }
@@ -808,6 +812,34 @@ int main(int argc, char** argv) {
     check_solo(!rr64_thrash_options_active(), "online mode entry cannot arm a later offline context");
     reset_online();
     check_solo(online_options() == multiplayer_preset, "solo session leaves multiplayer preset unchanged");
+    enter_thrash();
+    set_thrash_options(10u);
+    put(0x8009ECA0,0); put(layout::menu_cursor,6); put(layout::menu_buttons,0);
+    rr64_thrash_options_input(rdram);
+    put(0x8009EAC4,3); put(layout::menu_buttons,0x40);
+    rr64_thrash_options_input(rdram);
+    check_solo(extreme_traffic() && get(0x8009EAC4)==3, "Extreme keeps native Thrash profile index bounded");
+    rr64_local_options_thrash_race(rdram);
+    float extreme_density=0; read_float(rdram,0x800D8560,extreme_density);
+    check_solo(extreme_density==64.f, "Thrash constructor applies Extreme density");
+    rr64::campaign_coop::enabled.store(true);
+    check_solo(!extreme_traffic(), "Big Game co-op excludes Extreme");
+    rr64::campaign_coop::enabled.store(false);
+    rr64_thrash_options_input(rdram);
+    check_solo(!extreme_traffic() && get(0x8009EAC4)==0, "Extreme wraps to No Traffic");
+    rr64_thrash_options_mode(0); rr64::local_players::active.store(false);
+    check_solo(!extreme_traffic(), "Big Game without local/Thrash ownership excludes Extreme");
+    online=online_connected=online_host=true;
+    apply_online_options(extreme_traffic_bit|10u);
+    check_solo(extreme_traffic(), "online synchronized setting enables Extreme");
+    apply_online_options(10u);
+    check_solo(!extreme_traffic(), "online standard setting retains native cap");
+    put(layout::menu_cursor,6); put(layout::menu_buttons,0x40); put(0x8009EAD8,1);
+    rr64_local_options_input(rdram);
+    check_solo(extreme_traffic() && get(0x8009EAD8)==1, "online traffic cycles into Extreme");
+    rr64_local_options_input(rdram);
+    check_solo(!extreme_traffic() && get(0x8009EAD8)==0, "online Extreme wraps to no traffic");
+    online=online_connected=online_host=false;
     // The music preference follows MK64 course changes, never pedestrian
     // density. Retain historical bit assignments and host-only online edits.
     unsigned all_music = 0;
@@ -831,7 +863,7 @@ int main(int argc, char** argv) {
     check_solo(online_options() == host_choices, "guest cannot toggle host race music");
     apply_online_options((host_choices & ~all_music) | course_music_bit("mario_raceway"));
     check_solo(course_music_enabled("rainbow_road"), "legacy host music choice follows another course");
-    apply_online_options(0x10000000u);
+    apply_online_options(0x20000000u);
     check_solo(course_music_enabled("mario_raceway"), "invalid setup ignored");
     online = online_connected = online_host = false;
     enter_thrash();
@@ -869,13 +901,13 @@ int main(int argc, char** argv) {
         for (unsigned humans = 1; humans <= 4; ++humans) {
             put(layout::humans, humans); put(layout::menu_humans, humans);
             unsigned traffic_seen = 0;
-            for (unsigned step = 0; step < 4; ++step) {
+            for (unsigned step = 0; step < 5; ++step) {
                 const auto peds = get(layout::pedestrian_choice);
                 put(layout::menu_buttons, 0x40);
                 put(layout::menu_cursor, 6); rr64_local_options_input(rdram); rr64_local_options_race(rdram);
                 float density = -1; read_float(rdram, 0x800D8560, density);
-                constexpr float expected[2][4] = {{0.f, 1.5f, 5.f, 9.f}, {0.f, 1.5f, 2.5f, 4.f}};
-                for (unsigned i = 0; i < 4; ++i) if (density == expected[profile][i]) traffic_seen |= 1u << i;
+                constexpr float expected[2][5] = {{0.f, 1.5f, 5.f, 9.f, 64.f}, {0.f, 1.5f, 2.5f, 4.f, 64.f}};
+                for (unsigned i = 0; i < 5; ++i) if (density == expected[profile][i]) traffic_seen |= 1u << i;
                 check_solo(get(layout::pedestrian_choice) == peds, "traffic edit preserves pedestrians");
                 const auto traffic = get(0x800D8560);
                 put(layout::menu_cursor, 7); rr64_local_options_input(rdram); rr64_local_options_race(rdram);
@@ -885,7 +917,7 @@ int main(int argc, char** argv) {
                 check_solo(pedestrian_density == pedestrians[profile][get(layout::pedestrian_choice)],
                            "pedestrian density matches solo profile");
             }
-            check_solo(traffic_seen == 15, "all solo-equivalent densities reachable for every player count/profile");
+            check_solo(traffic_seen == 31, "all solo-equivalent densities reachable for every player count/profile");
         }
     }
     write_u16(rdram, 0x800A4F28, 0);
@@ -977,6 +1009,18 @@ int main(int argc, char** argv) {
     std::ifstream file(settings/"cpu-weapon-options.cfg"); unsigned version=0,racer_weapon=0,cop_weapon=0;
     check_solo(bool(file>>version>>racer_weapon>>cop_weapon)&&version==1&&racer_weapon==14&&cop_weapon==1,
                "independent weapon preferences persist with version and bounded native IDs");
+    online=false; rr64_thrash_options_mode(0); rr64::local_players::active.store(true);
+    for(unsigned i=0;i<5 && !extreme_traffic();++i) {
+        put(layout::menu_cursor,6); put(layout::menu_buttons,0x40); rr64_local_options_input(rdram);
+    }
+    set_thrash_options(thrash_options() | extreme_traffic_bit); flush();
+    unsigned saved_version=0,saved_bits=0,saved_traffic=0;
+    std::ifstream local_file(settings/"local-race-options.cfg");
+    check_solo(bool(local_file>>saved_version>>saved_bits>>saved_traffic) && saved_version==8 && saved_traffic==4,
+               "Extreme local preset persists in version8");
+    std::ifstream solo_file(settings/"thrash-race-options.cfg");
+    check_solo(bool(solo_file>>saved_version>>saved_bits) && saved_version==3 && (saved_bits&extreme_traffic_bit),
+               "Extreme solo preset persists in version3");
     put(0x800D76E0 + 19*4, 0x803A0000);
     check_solo(rr64::traffic::entity(rdram,19)==0x803A0000 && rr64::traffic::entity(rdram,20)==0,
                "stock twenty-car roster bounds restored");

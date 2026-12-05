@@ -11,6 +11,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # Keep the existing option name for build-script compatibility. Players install
 # the optional tracks from their own ROM; enabling support embeds no track data.
 option(RR64_EXPERIMENTAL_COURSE "Enable optional user-ROM course packs and local import" ON)
+option(RR64_TRAFFIC_CAPACITY_TEST "Build private 20/24/28/32/64-car capacity verification hooks" OFF)
 
 if(NOT MSVC)
     add_compile_options(

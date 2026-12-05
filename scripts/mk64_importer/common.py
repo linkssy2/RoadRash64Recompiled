@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import time
 
 MK64_SHA256 = "d6b8538dd63f0132ecb2856e7d32816ed3c30e3e479aecd23cf83fb6ba17a5da"
 RR64_SHA256 = "74e49e863484b5d17dcbe3891b99f2cafe3cf7511aa1dc5427022f699301db73"
@@ -109,4 +110,16 @@ class Progress:
         self.check()
         record = dict(stage=stage, message=message, percent=max(0, min(100, float(percent))))
         if self.path:
-            atomic_json(self.path, record)
+            for attempt in range(4):
+                self.check()
+                try:
+                    atomic_json(self.path, record)
+                    return
+                except PermissionError as error:
+                    if (getattr(error, "winerror", None) not in (5, 32)
+                            or error.filename2 != str(self.path)):
+                        raise
+                    # Windows readers can block replacement; progress is advisory.
+                    if attempt < 3:
+                        time.sleep(0.025)
+            self.check()

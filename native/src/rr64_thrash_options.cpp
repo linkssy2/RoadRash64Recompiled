@@ -163,7 +163,14 @@ extern "C" int rr64_thrash_options_input(unsigned char *rdram) {
         const bool increase = (buttons & 0x40u) != 0;
         if (row == 11 || row == 12) {
             shared::cycle_cpu_weapon(row == 12, increase);
-        } else if (row == 3 || row == 5 || row == 6 || row == 7) {
+        } else if (row == 6) {
+            const unsigned value = bits & shared::extreme_traffic_bit ? 4u : read(rdram, kTraffic);
+            const unsigned next = advance(value, 4, increase);
+            shared::set_thrash_options((bits & ~shared::extreme_traffic_bit) |
+                                      (next == 4 ? shared::extreme_traffic_bit : 0u));
+            // Native profile tables retain their four valid indices.
+            write(rdram, kTraffic, std::min(next, 3u));
+        } else if (row == 3 || row == 5 || row == 7) {
             const unsigned field = row == 3 ? kDifficulty : row == 5 ? kCops
                                                       : row == 6 ? kTraffic : kPedestrians;
             const unsigned maximum = row == 3 ? 4u : 3u;
@@ -215,6 +222,8 @@ extern "C" void rr64_thrash_options_text(unsigned char *rdram, unsigned row,
     if (row == 11 || row == 12) {
         std::snprintf(label, sizeof(label), "%s Wpn: %s", row == 12 ? "Cop" : "Racer", shared::cpu_weapon_name(row == 12));
         copy_text(rdram, buffer, label);
+    } else if (row == 6 && (bits & shared::extreme_traffic_bit)) {
+        copy_text(rdram, buffer, "Extreme Traffic");
     } else if (row == 4) {
         std::snprintf(label, sizeof(label), "AI Racers: %u",
                       std::min(bits & 15u, shared::max_ai(1)));

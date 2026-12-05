@@ -86,6 +86,14 @@ target_link_libraries(RR64ControllerSmoke PRIVATE ${RR64_SDL_TARGET})
 include(tests/rr64_controller_remap_fixture.cmake)
 add_executable(RR64LocalRaceOptionsSmoke EXCLUDE_FROM_ALL tests/rr64_local_race_options_smoke.cpp src/rr64_campaign_coop.cpp src/rr64_local_race_options.cpp src/rr64_thrash_options.cpp src/rr64_custom_cop.cpp src/rr64_custom_cop_runtime.cpp)
 include(tests/rr64_mk64_item_options_fixture.cmake)
+
+add_executable(RR64ExtremeTrafficSmoke EXCLUDE_FROM_ALL tests/rr64_extreme_traffic_smoke.cpp)
+target_compile_features(RR64ExtremeTrafficSmoke PRIVATE cxx_std_20)
+target_compile_definitions(RR64ExtremeTrafficSmoke PRIVATE RR64_EXTREME_TRAFFIC=1 RR64_EXPERIMENTAL_COURSE=1)
+target_include_directories(RR64ExtremeTrafficSmoke PRIVATE $<TARGET_PROPERTY:RR64LocalRaceOptionsSmoke,INCLUDE_DIRECTORIES>)
+add_executable(RR64WorldSyncSmoke EXCLUDE_FROM_ALL tests/rr64_world_sync_smoke.cpp)
+target_compile_features(RR64WorldSyncSmoke PRIVATE cxx_std_20)
+target_include_directories(RR64WorldSyncSmoke PRIVATE src)
 target_compile_features(RR64LocalRaceOptionsSmoke PRIVATE cxx_std_20)
 target_include_directories(RR64LocalRaceOptionsSmoke PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src"
     "${N64MODERN_RUNTIME_ROOT}/N64Recomp/include"

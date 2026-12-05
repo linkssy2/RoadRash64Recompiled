@@ -75,7 +75,7 @@ struct RenderWrites {
     struct Word {
         unsigned address = 0, bits = 0;
     };
-    std::array<Word, 4096> original{};
+    std::array<Word, 5120> original{};
     unsigned count = 0;
     unsigned char *memory = nullptr;
     bool save(unsigned address) {

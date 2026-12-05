@@ -12,7 +12,7 @@ int main(){
  Receiver r;
  for(unsigned i=batches-1;i>0;--i)check(!r.accept(packet(i),1));
  check(!r.snapshot().tick);check(r.accept(packet(0),1));
- check(r.snapshot().traffic[19].position[0]==190 && r.snapshot().traffic[19].motion[0]==190);
+ check(r.snapshot().traffic[63].position[0]==630 && r.snapshot().traffic[63].motion[0]==630);
  check(!r.accept(packet(0),1));
  for(unsigned i=0;i<batches-1;++i)check(!r.accept(packet(i,2),1));
  auto bad=packet(batches-1,2);bad.traffic[1].motion[5]=std::numeric_limits<float>::quiet_NaN();
@@ -38,6 +38,6 @@ int main(){
  check(r.snapshot().tick==20);
  auto special=packet(0).traffic[0];special.model=0x125;check(valid(special));
  special.model=0x126;check(valid(special));special.model=0x124;check(!valid(special));
- auto padding=packet(batches-1,21);padding.traffic[2]=packet(0).traffic[0];
+ auto padding=packet(batches,21);
  check(!r.accept(padding,1));check(r.snapshot().tick==20);
 }

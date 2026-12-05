@@ -1,12 +1,15 @@
 # Traffic, local input and presentation: editing guide
 
 This guide covers the fixes accepted during the September 2026 performance tests.
+The December 5 [Extreme Traffic integration](extreme-traffic.md) extends capacity
+only when Extreme is selected outside Big Game; it supersedes the old universal
+20-car constraint below.
 Change project-owned sources and regenerate guest hooks; do not edit the generated
 functions in `build/RecompiledFuncs`. Their numeric names identify original routines.
 
 | Feature | Entry points | Important constraints |
 | --- | --- | --- |
-| Traffic placement | `rr64_traffic_distance.hpp`, `rr64_traffic_spawn_distance` in `rr64_runtime_shims.cpp`; hook for `func_8006BFF4` in the TOML config | The slider advances the proposed route location before original road validation. Keep the 20-car allocator, speed, collision, damage and update routines intact. |
+| Traffic placement | `rr64_traffic_distance.hpp`, `rr64_traffic_spawn_distance` in `rr64_runtime_shims.cpp`; hook for `func_8006BFF4` in the TOML config | The slider advances the proposed route location before original road validation. Preserve normal admission limits and Extreme's guarded 64-car storage, spaced births and resource checks. Keep native speed, collision, damage and update routines intact. |
 | Traffic draw range | `rr64_traffic_within_draw_distance`, `rr64_traffic_render_visibility`; `rr64_engine_layout.hpp` | Prepared roots use ten times world coordinates and squared distance. Traffic position is at entity offset `0xA8`. Use the current view's prepared root, never another view's pose. |
 | Per-player eject | `main.cpp`, `rr64_local_eject.hpp`, `rr64_runtime_shims.cpp` | Each controller has its own held edge and request bit. Resolve the current player-to-bike mapping before applying or restoring durability; stale actor addresses must not survive reassignment. |
 | Floating weapon correction | `rr64_weapon_render.cpp`, `rr64_actor_render_runtime.cpp`, `rr64_actor_render_snapshot.*` | A weapon must use the certified rider root for this view and source bank. Restore the original root after the draw; retain child attack animation and shadow exclusions. |

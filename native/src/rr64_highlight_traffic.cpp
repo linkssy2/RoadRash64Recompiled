@@ -14,7 +14,7 @@
 namespace rr64::highlights {
 namespace {
 using namespace engine;
-constexpr unsigned command_bytes = 2048, frame_bytes = 4096;
+constexpr unsigned command_bytes = 4096, frame_bytes = 8192;
 constexpr unsigned identity_base = 0x52540000u, group_flags = 0x02011555u;
 static_assert(rr64::traffic::capacity * 56u + 200u <= command_bytes);
 static_assert(command_bytes + rr64::traffic::capacity * 64u <= frame_bytes);

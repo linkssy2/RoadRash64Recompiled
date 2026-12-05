@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
             rr64::netplay::GameSetupState setup{};
             setup.valid = true;
             setup.transition_buttons = 0x8000u;
-            setup.race_options = 512u | (7u<<6) | (3u<<4) | 6u;
+            setup.race_options = 0x10000000u | 512u | (7u<<6) | (3u<<4) | 6u;
             setup.random_seed = 0x12345678;
             for (std::size_t i = 0; i < setup.words.size(); ++i) {
                 setup.words[i] = 0x64000000u + static_cast<std::uint32_t>(i);
@@ -106,7 +106,7 @@ int main(int argc, char** argv) {
             rider.rear_wheel_x=rider.position_x-1;
             rider.weapon=5;rider.root.equipment_valid=1;rider.root.inventory[5]=3;
             rr64::world_sync::Snapshot world{};world.round=updated.game_setup.revision;world.tick=1;
-            world.traffic[0].active=1;world.traffic[0].id=77;world.traffic[0].kind=1;world.traffic[0].model=0xD8;world.traffic[0].position[0]=123;
+            for(unsigned i=0;i<rr64::world_sync::capacity;++i) { auto &car=world.traffic[i]; car.active=1;car.id=77+i;car.kind=1;car.model=0xD8;car.position[0]=123.f+i; }
             rr64::world_sync::Snapshot prior{};if(rr64::netplay::get_world_state(prior))world.tick=prior.tick+1;
             if(rr64::netplay::set_host_world_state(world)!=host) return 22;
             rider.root.durability=87.25f+updated.local_slot; rider.root.durability_capacity=150.5f;
@@ -184,13 +184,13 @@ int main(int argc, char** argv) {
         }
         rr64::world_sync::Snapshot world{};
         inputs_synchronized=inputs_synchronized && rr64::netplay::get_world_state(world) &&
-            world.round==updated.game_setup.revision && world.traffic[0].id==77 && world.traffic[0].position[0]==123;
+            world.round==updated.game_setup.revision && world.traffic[0].id==77 && world.traffic[0].position[0]==123 && world.traffic[63].id==140 && world.traffic[63].position[0]==186;
         passed = updated.connected && updated.connected_players >= expected_players &&
             updated.local_slot < rr64::netplay::kMaximumPlayers &&
             updated.phase == rr64::netplay::Phase::Race &&
             updated.game_setup.valid && updated.game_setup.revision > 0 &&
             updated.game_setup.transition_buttons == 0x8000u &&
-            updated.game_setup.race_options == (512u | (7u<<6) | (3u<<4) | 6u) &&
+            updated.game_setup.race_options == (0x10000000u | 512u | (7u<<6) | (3u<<4) | 6u) &&
             updated.game_setup.random_seed == 0x12345678 &&
             updated.game_setup.start_requested == 1 &&
             updated.game_setup.words.front() == 0x64000000u &&

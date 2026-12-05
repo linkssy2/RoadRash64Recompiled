@@ -174,8 +174,8 @@ int main(int argc, char **argv) {
         input(multiplayer, 0);
         if (multiplayer) {
             put(0x8009EAD8, 1);
-            // Light -> Some -> Heavy -> None; the native flag remains boolean.
-            for (unsigned enabled : {1u, 1u, 0u}) {
+            // Light -> Some -> Heavy -> Extreme -> None; the native flag remains boolean.
+            for (unsigned enabled : {1u, 1u, 1u, 0u}) {
                 input(true, 0x40);
                 check(get(0x8009EAD8) == enabled);
             }
@@ -210,7 +210,7 @@ int main(int argc, char **argv) {
         option::flush();
         check(contents(directory / "mk64-item-options.cfg") == "1 0\n");
     }
-    option::apply_online_options(unrelated | (1u << 28));
+    option::apply_online_options(unrelated | (1u << 29));
     check(option::online_options() == (unrelated | option::mk64_items_disabled_bit));
     session = {};
     check(!option::mk64_items_enabled());
@@ -248,7 +248,9 @@ int main(int argc, char **argv) {
     check(get(0x8009EAD8) == 1);
     const unsigned pedestrians = get(menu::pedestrian_choice);
     put(menu::menu_cursor, 6);
-    for (unsigned enabled : {1u, 1u, 1u, 0u}) {
+    // The earlier full cycle left the saved choice at None.
+    // None -> Light -> Some -> Heavy -> Extreme -> None.
+    for (unsigned enabled : {1u, 1u, 1u, 1u, 0u}) {
         item_options_native_multiplayer(rdram, &input_context);
         check(get(0x8009EAD8) == enabled && get(menu::pedestrian_choice) == pedestrians);
     }

@@ -11,7 +11,7 @@ namespace rr64::traffic {
 inline unsigned floor_owner(unsigned char* m, unsigned query) {
     using namespace engine;
     unsigned count=0;
-    if (!read_u32(m,0x800A6528u,count) || count>capacity) return 0;
+    if (!read_u32(m,0x800A6528u,count) || count>capacity || count>storage(m)) return 0;
     for (unsigned offset : {0x238u,0x2A4u}) {
         if (query<offset) continue;
         const unsigned car=query-offset;
@@ -101,13 +101,20 @@ inline bool allow_floor_fallback(unsigned char* m, unsigned query) {
         !read_float(m,car+0x24,car_route) || !read_float(m,0x800D762Cu,end) ||
         !read_float(m,0x80006B80u,birth_reach) || !std::isfinite(car_route) ||
         !std::isfinite(end) || !std::isfinite(birth_reach) || birth_reach<0) return true;
+#ifdef RR64_TRAFFIC_CAPACITY_TEST
+    const unsigned demo_reference=rr64_test_traffic_demo_reference(m);
+#endif
     for (unsigned slot=0;slot<total;++slot) {
         const unsigned actor=0x800D8570u+slot*0x118u;
         unsigned controller=0,progress=0,excluded=0;
         std::uint16_t active=0,ai=0,eligible=0,finished=0;
         if (!read_u16(m,actor+0x24,active) || !read_u16(m,actor+0x26,ai) ||
             !read_u32(m,actor+8,controller)) return true;
+#ifdef RR64_TRAFFIC_CAPACITY_TEST
+        if (!active || ((ai || controller>=4) && actor!=demo_reference)) continue;
+#else
         if (!active || ai || controller>=4) continue;
+#endif
         if (!read_u32(m,actor+0xE8,progress) || !valid_guest_range(progress,0x54) ||
             !read_u16(m,progress+0x48,eligible) || !read_u32(m,progress+0x4C,excluded) ||
             !read_u16(m,progress+0x50,finished)) return true;

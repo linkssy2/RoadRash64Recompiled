@@ -359,6 +359,18 @@ void print_physics(const Snapshot& sample) {
     }
 }
 
+void print_course(const Snapshot& sample) {
+    const auto& track = sample.course;
+    std::fprintf(stderr,
+        "[RR64-RACE-COURSE] sequence=%u course=%08X records=%u wrap=%u prior_laps_required=%u "
+        "lap_threshold=%.9g lap_threshold_bits=%08X period=%.9g period_bits=%08X "
+        "finish_threshold=%.9g finish_threshold_bits=%08X finish_segment=%u finish_t=%.9g finish_t_bits=%08X\n",
+        sample.sequence, track.pointer, track.count, track.wrap, track.prior_laps,
+        floating(track.lap_threshold), track.lap_threshold, floating(track.period), track.period,
+        floating(track.finish_threshold), track.finish_threshold, track.finish_segment,
+        floating(track.finish_parameter), track.finish_parameter);
+}
+
 void print(const Snapshot& sample) {
     if (sample.reasons == Population) {
         std::fprintf(stderr, "[RR64-POPULATION] sequence=%u phase=%u cars=%u density=%.9g interval=%.9g\n",
@@ -385,6 +397,9 @@ void print(const Snapshot& sample) {
                     sample.sequence,floor.entity,floor.identity,axle,q[0],q[1],q[2],q[3],q[4]);
             }
         }
+#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)
+        if (sample.target == 0) print_course(sample);
+#endif
         print_physics(sample);
         return;
     }
@@ -400,15 +415,7 @@ void print(const Snapshot& sample) {
         sample.total, sample.count, sample.epoch, sample.frame, sample.reasons, sample.actor_mask,
         sample.counters[0], sample.counters[1],
         sample.counters[2], sample.counters[3], sample.counters[4]);
-    const auto& track = sample.course;
-    std::fprintf(stderr,
-        "[RR64-RACE-COURSE] sequence=%u course=%08X records=%u wrap=%u prior_laps_required=%u "
-        "lap_threshold=%.9g lap_threshold_bits=%08X period=%.9g period_bits=%08X "
-        "finish_threshold=%.9g finish_threshold_bits=%08X finish_segment=%u finish_t=%.9g finish_t_bits=%08X\n",
-        sample.sequence, track.pointer, track.count, track.wrap, track.prior_laps,
-        floating(track.lap_threshold), track.lap_threshold, floating(track.period), track.period,
-        floating(track.finish_threshold), track.finish_threshold, track.finish_segment,
-        floating(track.finish_parameter), track.finish_parameter);
+    print_course(sample);
     for (unsigned slot = 0; slot < sample.count; ++slot) {
         if (sample.reasons && !(sample.actor_mask & (1u << slot))) continue;
         const auto& actor = sample.actors[slot];
@@ -571,6 +578,10 @@ extern "C" void rr64_trace_police_crash(unsigned char* memory, unsigned bike, un
 }
 
 extern "C" void rr64_trace_traffic_target(unsigned char* memory, unsigned car, unsigned before_road) {
+#if defined(RR64_TRAFFIC_CAPACITY_TEST) || defined(RR64_EXTREME_TRAFFIC)
+    // Private high-count tests use periodic occupancy, not per-car brake edges.
+    return;
+#endif
     if (!population_enabled.load(std::memory_order_relaxed) || !memory ||
         prediction::active() || population_samples >= 1200 || !valid_pointer(car, 0x338) ||
         !engine::is_live_race_transition(word(memory, engine::globals::main_mode),
@@ -598,9 +609,11 @@ extern "C" void rr64_trace_traffic_lifecycle(unsigned char* memory, unsigned car
     if (index >= rr64::traffic::capacity || rr64::traffic::entity(memory, index) != car) return;
     auto* floor=traffic_floor_record(car,word(memory,car+4));
     if (floor && phase==5) *floor={car,word(memory,car+4)};
+#if !defined(RR64_TRAFFIC_CAPACITY_TEST) && !defined(RR64_EXTREME_TRAFFIC)
     ++population_samples;
     // Placement has finished at phase 5; phase 6 precedes native slot release.
     enqueue(memory, phase, phase == 5 ? 0x8006BC40 : 0x800464B8, Population, 0, nullptr, car);
+#endif
     if (floor && phase==6) *floor={};
 }
 

@@ -58,7 +58,7 @@ namespace {
 using Clock = std::chrono::steady_clock;
 
 constexpr std::uint32_t kProtocolMagic = 0x52523634u; // RR64
-constexpr std::uint16_t kProtocolVersion = 68; // Matching imported AI forecast and route recovery.
+constexpr std::uint16_t kProtocolVersion = 72; // Extreme Traffic: 64-car snapshots, density64 and 76-unit birth spacing.
 constexpr std::size_t kPlayerNameCapacity = 24;
 constexpr auto kHelloInterval = std::chrono::milliseconds(500);
 constexpr auto kStateInterval = std::chrono::milliseconds(25);
@@ -234,7 +234,8 @@ struct AuthorityStatePacket {
     authority::Stamp stamp{};
     authority::NativeTiming timing{};
     std::uint32_t part=0;
-    std::uint32_t payload_mask=0,world_mask=0;
+    std::uint32_t payload_mask=0;
+    std::uint64_t world_mask=0;
     WireRiderState riders[kAuthorityPartRiders]{};
     authority::Outcome outcomes[kAuthorityPartRiders]{};
     authority::RiderDynamics dynamics[kAuthorityPartRiders]{};
@@ -247,34 +248,37 @@ static_assert(sizeof(AuthorityStatePacket)<1200);
 struct AuthorityWorldPacket {
     PacketHeader header{};
     authority::Stamp stamp{};
-    std::uint32_t part=0,payload_mask=0,world_mask=0;
+    std::uint32_t part=0,payload_mask=0;
+    std::uint64_t world_mask=0;
     std::array<world_sync::Traffic,world_sync::batch_size> traffic{};
 };
 static_assert(sizeof(AuthorityWorldPacket)<1200);
 // Items are one additional world fragment, required only for imported courses
 // that actually contain boxes. Share assembly masks/stamps with traffic rather
 // than exposing an independently timed reward/visibility channel.
-constexpr unsigned kAuthorityItemsBit=1u<<world_sync::batches;
+constexpr std::uint64_t kAuthorityItemsBit=1ull<<world_sync::batches;
 constexpr unsigned kAuthorityHazardFirst=world_sync::batches+1;
 constexpr unsigned kHazardsPerPacket=16;
 constexpr unsigned kHazardParts=(kMaximumCourseHazards+kHazardsPerPacket-1)/kHazardsPerPacket;
 constexpr unsigned kAuthorityMk64First=kAuthorityHazardFirst+kHazardParts;
-constexpr unsigned kAuthorityMk64RidersBit=1u<<kAuthorityMk64First;
+constexpr std::uint64_t kAuthorityMk64RidersBit=1ull<<kAuthorityMk64First;
 constexpr unsigned kMk64ObjectsPerPacket=16;
 constexpr unsigned kMk64ObjectParts=(mk64_items::object_capacity+kMk64ObjectsPerPacket-1)/kMk64ObjectsPerPacket;
 constexpr unsigned kAuthorityWorldParts=kAuthorityMk64First+1+kMk64ObjectParts;
-static_assert(kAuthorityWorldParts<32);
+static_assert(kAuthorityWorldParts<64);
 struct AuthorityItemsPacket {
     PacketHeader header{};
     authority::Stamp stamp{};
-    std::uint32_t payload_mask=0,world_mask=0;
+    std::uint32_t payload_mask=0;
+    std::uint64_t world_mask=0;
     CourseItemState items{};
 };
 static_assert(sizeof(AuthorityItemsPacket)<1200);
 struct AuthorityHazardsPacket {
     PacketHeader header{};
     authority::Stamp stamp{};
-    std::uint32_t payload_mask=0,world_mask=0,clock=0;
+    std::uint32_t payload_mask=0,clock=0;
+    std::uint64_t world_mask=0;
     std::uint16_t count=0,part=0;
     std::array<CourseHazardPose,kHazardsPerPacket> poses{};
 };
@@ -288,14 +292,16 @@ struct Mk64Metadata {
 struct AuthorityMk64RidersPacket {
     PacketHeader header{};
     authority::Stamp stamp{};
-    std::uint32_t payload_mask=0,world_mask=0;
+    std::uint32_t payload_mask=0;
+    std::uint64_t world_mask=0;
     Mk64Metadata meta{};
     std::array<mk64_items::RiderState,mk64_items::racer_capacity> riders{};
 };
 struct AuthorityMk64ObjectsPacket {
     PacketHeader header{};
     authority::Stamp stamp{};
-    std::uint32_t payload_mask=0,world_mask=0,part=0;
+    std::uint32_t payload_mask=0,part=0;
+    std::uint64_t world_mask=0;
     Mk64Metadata meta{};
     std::array<mk64_items::Object,kMk64ObjectsPerPacket> objects{};
 };
@@ -307,23 +313,23 @@ Mk64Metadata mk64_metadata(const mk64_items::Snapshot &state) {
 bool valid_mk64_metadata(const Mk64Metadata &meta) {
     return meta.enabled==1 && meta.clock<=30000000 && meta.random;
 }
-unsigned mk64_world_mask(const mk64_items::Snapshot &state) {
+std::uint64_t mk64_world_mask(const mk64_items::Snapshot &state) {
     if(!state.enabled)return 0;
-    unsigned mask=kAuthorityMk64RidersBit;
+    std::uint64_t mask=kAuthorityMk64RidersBit;
     for(unsigned i=0;i<mk64_items::object_capacity;++i)
-        if(state.objects[i].generation)mask|=1u<<(kAuthorityMk64First+1+i/kMk64ObjectsPerPacket);
+        if(state.objects[i].generation)mask|=1ull<<(kAuthorityMk64First+1+i/kMk64ObjectsPerPacket);
     return mask;
 }
-constexpr unsigned kAuthorityMk64Mask=((1u<<(1+kMk64ObjectParts))-1u)<<kAuthorityMk64First;
-unsigned hazard_world_mask(unsigned count){
+constexpr std::uint64_t kAuthorityMk64Mask=((1ull<<(1+kMk64ObjectParts))-1u)<<kAuthorityMk64First;
+std::uint64_t hazard_world_mask(unsigned count){
     if(!count || count>kMaximumCourseHazards)return 0;
     const unsigned parts=(count+kHazardsPerPacket-1)/kHazardsPerPacket;
-    return ((1u<<parts)-1u)<<kAuthorityHazardFirst;
+    return ((1ull<<parts)-1u)<<kAuthorityHazardFirst;
 }
-unsigned authority_world_mask(const AuthorityFrame &frame){
-    unsigned mask=0;
+std::uint64_t authority_world_mask(const AuthorityFrame &frame){
+    std::uint64_t mask=0;
     for(unsigned i=0;i<world_sync::capacity;++i)if(frame.traffic[i].active)
-        mask|=1u<<(i/world_sync::batch_size);
+        mask|=1ull<<(i/world_sync::batch_size);
     // An empty roster must explicitly retire old traffic even with item boxes.
     return (mask?mask:1u) | (frame.course_items.count?kAuthorityItemsBit:0u) |
         hazard_world_mask(frame.course_hazards.count) | mk64_world_mask(frame.mk64_items);
@@ -363,7 +369,8 @@ struct VoicePacket {
 struct AuthorityAssembly {
     AuthorityFrame frame{};
     unsigned mask=0;
-    unsigned payload_mask=0,world_mask=0,received_world=0;
+    unsigned payload_mask=0;
+    std::uint64_t world_mask=0,received_world=0;
 };
 
 struct InputState {

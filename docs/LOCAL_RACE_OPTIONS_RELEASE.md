@@ -4,12 +4,14 @@ Choose Multiplayer in the original main menu for local play. Online opens the se
 
 The in-game race options let you choose AI Racers from zero to the available local race capacity (11 total racers minus the human count), pedestrian density and bike level. Match Track retains the track choice; levels 1–5, Scooters and Insanity override bike profiles for everyone, including AI. These options do not grant permanent unlocks.
 
+Traffic cycles through None, Light, Some, Heavy and Extreme in solo Thrash and local multiplayer. Extreme allows up to 64 cars with closer spacing and more frequent encounters; available road space and resources determine the actual count. Online hosts can select None, Traffic or Extreme. Big Game and Big Game Co-op retain their existing traffic rules. See [Extreme Traffic](extreme-traffic.md).
+
 Enable Custom Cop Mode to add the cop bike to selection. Choosing it limits the rider selector to the five stock cop profiles. At least one human must choose the cop bike and a cop rider to start. Cops begin ahead on the roadside where a suitable route position is available, waiting for racers to pass. They start with a baton and fists.
 
 Custom Cop also shows **AI Cops**, default **Off**: only human players become
 cops, and AI slots use regular racers. Turn it On to permit native AI cops.
 The online host selects this setting for everyone; all peers need the same
-1.4.3 build (protocol 66). Online behavior remains experimental; offline
+build (protocol 72). Online behavior remains experimental; offline
 checks do not establish live mode parity.
 
 Default controls:

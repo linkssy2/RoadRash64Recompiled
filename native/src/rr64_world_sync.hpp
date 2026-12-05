@@ -8,7 +8,7 @@ namespace rr64::world_sync {
 // snapshots; partial receipt must never retire half the visible traffic roster.
 // Two records leave room for the fourteen timed-input cursors in the shared
 // authority stamp while keeping every UDP fragment below the 1200-byte limit.
-constexpr unsigned capacity=20, batch_size=2, batches=(capacity+batch_size-1)/batch_size;
+constexpr unsigned capacity=64, batch_size=2, batches=(capacity+batch_size-1)/batch_size;
 // Pointer-free traffic observations. Native +4 is a race-scoped identity;
 // allocation addresses and the compacted route roster index are not identities.
 struct Traffic {
@@ -56,7 +56,7 @@ template<std::size_t N> inline bool valid(const TrafficSnapshot<N> &s) {
 // Commit complete rosters only. Missing packets retain the previous complete
 // state; an old active record can never resurrect a removed traffic identity.
 class Receiver {
-    struct Pending {Snapshot state{};unsigned mask=0;};
+    struct Pending {Snapshot state{};std::uint64_t mask=0;};
     // Jitter can interleave several frames. A newer first batch must not
     // discard an older nearly complete frame and starve world presentation.
     std::array<Pending,8> pending_{};
@@ -80,11 +80,12 @@ public:
             if(p->state.tick>b.tick) return false;
             *p={};p->state.round=round;p->state.tick=b.tick;
         }
-        const unsigned bit=1u<<b.index,first=b.index*batch_size;
+        const std::uint64_t bit=1ull<<b.index;
+        const unsigned first=b.index*batch_size;
         if(p->mask&bit) return false;
         for(unsigned i=0;i<batch_size && first+i<capacity;++i) p->state.traffic[first+i]=b.traffic[i];
         p->mask|=bit;
-        if(p->mask!=(1u<<batches)-1) return false;
+        if(p->mask!=(1ull<<batches)-1) return false;
         if(!valid(p->state)) {*p={};return false;}
         committed_=p->state;
         for(auto &old:pending_) if(old.state.tick<=committed_.tick) old={};
