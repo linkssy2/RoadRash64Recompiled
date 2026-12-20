@@ -20,7 +20,7 @@ for path in a.generated.glob('funcs_*.c'):
         all_functions[m[1]] = m[0]
 hooks = []
 for line in a.config.read_text().splitlines():
-    if not any(h in line for h in ('rr64_campaign_', 'rr64_coop_', 'rr64_ai_bike_profile')) or line.lstrip().startswith('#'):
+    if not any(h in line for h in ('rr64_campaign_', 'rr64_coop_', 'rr64_ai_bike_profile', 'rr64_guard_mode_request')) or line.lstrip().startswith('#'):
         continue
     m = re.fullmatch(r'\s*\{\s*func\s*=\s*"(\w+)"\s*,\s*(?:before_vram\s*=\s*(0x[0-9A-Fa-f]+)\s*,\s*)?text\s*=\s*(".*")\s*\},?\s*', line)
     assert m, ('Audit changed campaign hook format', line)
@@ -77,6 +77,8 @@ slice_native('func_800516B8', 'bonus_native_ai_pool', '80051954', '800519E0', 'L
 # Run the original confirmed-Yes writes before native pause/abort dispatch;
 # menu rendering and input selection are outside this headless fixture.
 slice_native('func_8002E5CC', 'bonus_native_quit_yes', '8002E9EC', '8002EA18', ';')
+# The caller supplies the menu buttons immediately after the port's input hook.
+slice_native('func_80023860', 'bonus_native_menu_action', '80023BB0', '80023C88', 'L_80023C88:;')
 for source, address in [('8002C13C', '8002C3D8'), ('8002C520', '8002C718'),
                         ('800728B8', '8007290C'), ('80072930', '800729B4'),
                         ('8002DC30', '8002DE20'), ('8002DC30', '8002DE4C'),

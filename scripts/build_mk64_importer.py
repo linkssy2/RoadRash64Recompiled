@@ -28,7 +28,10 @@ def main():
     parser.add_argument('--build-tools',type=Path,help='Optional isolated PyInstaller installation used only for this build')
     parser.add_argument('--python-license',type=Path,
         help='License from the exact Python runtime source, for installations without a top-level LICENSE file')
+    parser.add_argument('--codesign-identity', help='macOS signing identity for the arm64 converter and native helpers')
     args=parser.parse_args()
+    if args.codesign_identity and sys.platform!='darwin':
+        parser.error('--codesign-identity is only supported on macOS')
     scripts=Path(__file__).resolve().parent
     output=args.output.resolve()
     if output.exists():
@@ -45,6 +48,10 @@ def main():
         '--name','rr64-mk64-importer','--paths',str(scripts),
         '--distpath',str(output/'dist'),
         '--workpath',str(output/'work'),'--specpath',str(output/'spec')]
+    if sys.platform=='darwin':
+        command += ['--target-arch','arm64']
+        if args.codesign_identity and args.codesign_identity!='-':
+            command += ['--codesign-identity',args.codesign_identity]
     # Existing terrain correction modules sit beside the package and resolve
     # their numeric policy recipes relative to __file__ at runtime.
     for recipe in sorted(scripts.glob('race_pack_*.json')):
@@ -64,6 +71,9 @@ def main():
             raise ValueError('Missing or stale bundled recipe: '+recipe.name)
     for source,name in ((args.contact_helper,'rr64-mk64-contact'),(args.motion_helper,'rr64-mk64-motion')):
         shutil.copy2(source,bundle/(name+suffix))
+        if sys.platform=='darwin':
+            subprocess.run(['codesign','--force','--sign',args.codesign_identity or '-',
+                            '--options','runtime',str(bundle/name)],check=True)
     licenses=bundle/'licenses';licenses.mkdir()
     packages={}
     # Include the full upstream notices, including NumPy's bundled math library
@@ -101,6 +111,8 @@ def main():
     python_license=args.python_license or Path(sys.base_prefix)/'LICENSE.txt'
     if not args.python_license and not python_license.is_file():
         python_license=Path(sys.base_prefix)/'LICENSE'
+    if sys.platform=='darwin' and not args.python_license and not python_license.is_file():
+        python_license=Path(sys.base_prefix)/'lib'/f'python{sys.version_info.major}.{sys.version_info.minor}'/'LICENSE.txt'
     if not python_license.is_file():
         raise ValueError('Python runtime license not found')
     shutil.copy2(python_license,licenses/'PYTHON-LICENSE.txt')

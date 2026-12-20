@@ -76,6 +76,7 @@ unsigned int rr64_combined_video_callback(unsigned char *rdram, unsigned int ori
 void rr64_refresh_viewport_dimensions(unsigned char *rdram, unsigned int layout);
 void rr64_trace_guest_value(const char *stage, unsigned int value);
 void rr64_engine_observe_frame(unsigned char *rdram);
+unsigned rr64_guard_mode_request(unsigned char *rdram, unsigned current, unsigned requested);
 void rr64_engine_capture_pre_update(unsigned char *rdram);
 void rr64_engine_capture_post_update(unsigned char *rdram);
 void rr64_engine_capture_dispatch_boundary(unsigned char *rdram, unsigned int boundary,

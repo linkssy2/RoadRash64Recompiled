@@ -1,3 +1,4 @@
 # Locked override bytes must be identical on every platform.
 dependency-overrides/** -text
 dependency-patches/** -text
+build_mac.sh text eol=lf

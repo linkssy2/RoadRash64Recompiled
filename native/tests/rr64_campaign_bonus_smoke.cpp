@@ -12,9 +12,16 @@
 #include <fstream>
 #include <iterator>
 #include <set>
+#include <span>
 #include <vector>
 
+namespace recomp {
+std::span<const std::uint8_t> test_rom;
+std::span<const std::uint8_t> get_rom() { return test_rom; }
+}
+
 extern "C" {
+void bonus_native_menu_action(unsigned char*, recomp_context*);
 void bonus_native_route(unsigned char*, recomp_context*);
 void bonus_native_postrace(unsigned char*, recomp_context*);
 void bonus_native_ai_pool(unsigned char*, recomp_context*);
@@ -159,6 +166,7 @@ extern "C" unsigned rr64_online_postrace_route_mode(unsigned char* m,unsigned re
 extern "C" void rr64_trace_race_end(unsigned char*,unsigned,unsigned) {}
 extern "C" void rr64_thrash_options_mode(unsigned) {}
 extern "C" void rr64_online_menu_mode_changed(unsigned) {}
+extern "C" unsigned rr64_online_menu_route_mode(unsigned requested) { return requested; }
 extern "C" void rr64_rival_engine_mode(unsigned char*,void*,unsigned) {}
 extern "C" unsigned rr64_offline_bikes_count(unsigned char*,unsigned original,unsigned) { return original; }
 extern "C" unsigned rr64_offline_bikes_shop_table(unsigned char*,unsigned original,unsigned) { return original; }
@@ -168,6 +176,7 @@ int main(int argc,char** argv) {
     std::ifstream file(argv[1],std::ios::binary);
     std::vector<unsigned char> rom((std::istreambuf_iterator<char>(file)),{});
     check(rom.size()>=0x100000,"private ROM unavailable");
+    recomp::test_rom=rom;
     std::vector<unsigned char> memory(kRdramSize);
     auto* m=memory.data();
     const auto seed=[&](unsigned a,unsigned size) {
@@ -188,6 +197,70 @@ int main(int argc,char** argv) {
     for(unsigned mode:{0x16u,0x30u,0x39u}) {
         mode_io_stubs.insert(word(m,0x800A1BDC+mode*24)); // Loading/repair screen IO.
         mode_io_stubs.insert(word(m,0x800A4FF0+mode*4));
+    }
+    {
+        auto menu_memory=memory;
+        auto *q=menu_memory.data();
+        const auto init=[](unsigned id) { return globals::mode_records+id*kModeRecordSize; };
+        write_u32(q,globals::main_mode,0x20);
+        const auto accept=[&](unsigned buttons,bool intercept) {
+            write_u32(q,globals::pending_mode,0x20);
+            write_u32(q,local_race::menu_cursor,5);
+            write_u32(q,local_race::menu_buttons,buttons);
+            if(intercept) rr64_coop_main_menu(q);
+            auto c=context();
+            c.r16=3; c.r18=1; c.r19=2;
+            c.r17=c.r20=c.r21=S32(0x800A0000);
+            bonus_native_menu_action(q,&c);
+            return word(q,globals::pending_mode);
+        };
+        online_active=true;
+        check(accept(4,false)==0x24 && !word(q,init(0x24)),
+              "Unconsumed A on row 5 must reproduce the missing initializer");
+        auto c=context(); func_80048564(q,&c);
+        check(word(q,globals::main_mode)==0x20 && word(q,globals::pending_mode)==0x20,
+              "Reject the unused destination before entering the loading screen");
+        for(unsigned buttons:{1u,4u,5u,12u}) {
+            check(accept(buttons,true)==0x20 && !rr64::campaign_coop::enabled.load(),
+                  "Online input cannot launch local co-op or a blank mode");
+            check(word(q,local_race::menu_buttons)==(buttons&~5u),"Preserve unrelated input bits");
+        }
+        online_active=false;
+        for(unsigned buttons:{1u,4u})
+            check(accept(buttons,true)==0x22 && rr64::campaign_coop::enabled.load(),
+                  "Offline A and Start still dispatch Big Game co-op");
+        rr64_coop_mode(q,0x20);
+        for(unsigned id=0;id<kModeRecordCount;++id) {
+            const unsigned expected=word(q,init(id)) ? id : 0x20;
+            check(rr64_guard_mode_request(q,0x20,id)==expected,"Respect every native mode record");
+        }
+        check(rr64_guard_mode_request(q,0,1)==1,"Allow boot to title");
+        for(unsigned id:{kModeRecordCount,~0u}) {
+            write_u32(q,globals::pending_mode,id);
+            c=context(); func_80048564(q,&c);
+            check(word(q,globals::pending_mode)==0x20,"Out-of-range requests must not index transition flags");
+        }
+        const unsigned menu_init=word(q,init(0x20));
+        mode_io_stubs.insert(menu_init);
+        const unsigned loading_init=word(q,init(0x39));
+        mode_io_stubs.insert(word(q,init(0x20)+4));
+        write_u32(q,init(0x39),0);
+        write_u32(q,globals::pending_mode,0x30);
+        c=context(); func_80048564(q,&c);
+        check(word(q,globals::main_mode)==0x39 && word(q,init(0x39))==loading_init &&
+              word(q,0x800A214C)==0x30,"Restore loading initializer without losing queued mode");
+        mode_io_stubs.erase(word(q,init(0x20)+4));
+        rr64::campaign_coop::enabled.store(true);
+        for(unsigned bad:{0u,0xDEADBEEFu}) {
+            write_u32(q,globals::main_mode,0x39);
+            write_u32(q,globals::pending_mode,bad ? 0x20 : 0x24);
+            write_u32(q,init(0x20),bad);
+            c=context(); func_80048564(q,&c);
+            check(word(q,globals::main_mode)==0x20 && word(q,globals::pending_mode)==0x20 &&
+                  word(q,init(0x20))==menu_init && !rr64::campaign_coop::enabled.load(),
+                  "Loading must recover to a working main menu and retire co-op");
+        }
+        mode_io_stubs.erase(menu_init);
     }
     write_u32(m,0x800A6524,0x80600000); write_u32(m,0x800A64E8,0x80610000);
     write_u32(m,profile+0x20,1); write_u32(m,profile+0x14,25);

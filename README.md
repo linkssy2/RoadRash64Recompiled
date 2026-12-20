@@ -1,7 +1,9 @@
-# Road Rash 64 Recompiled — 1.5.1
+# Road Rash 64 Recompiled — 1.5.2
 
 An unofficial PC recompilation. **Bring your own Road Rash 64 USA v1.0 ROM.**
-Windows and experimental native Linux builds. An x86-64 CPU with AVX support is required; AVX2 is optional.
+Windows and experimental Linux builds require an x86-64 CPU with AVX. AVX2 is optional.
+
+For Apple Silicon Macs running macOS 13 or newer, see the [macOS source build guide](docs/MACOS.md).
 
 ## Start playing
 

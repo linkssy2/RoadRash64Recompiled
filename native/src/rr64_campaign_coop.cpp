@@ -41,7 +41,12 @@ extern "C" void rr64_coop_main_menu(unsigned char *m) {
     if (!m || !(word(m,local_race::menu_buttons)&5)) return;
     const unsigned selection=word(m,local_race::menu_cursor);
     if (selection!=5) return;
-    if (netplay::get_status().active) return;
+    if (netplay::get_status().active) {
+        // The original A handler maps row 5 to unused mode 0x24. Keep Back
+        // and navigation available while local co-op is unavailable online.
+        write_u32(m,local_race::menu_buttons,word(m,local_race::menu_buttons)&~5u);
+        return;
+    }
     campaign_coop::enabled.store(true);
     // Let the original Big Game dispatcher own New/Load, shop and save menus.
     write_u32(m,local_race::menu_cursor,2);

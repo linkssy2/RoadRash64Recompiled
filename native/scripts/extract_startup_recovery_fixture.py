@@ -24,6 +24,7 @@ assert loader.count(marker) == 1
 # can be injected. Catalogue parsing and every production cleanup call stay real.
 loader = loader[:loader.index(marker)] + '    fixture_install_assets();\n}\n'
 parts = [function(course, signature) for signature in (
+    'template <typename Buffer>\nJson parse_json(const Buffer& bytes)',
     '[[noreturn]] void fail(const std::string &message)',
     'void require(bool ok, const char *message)',
     'Bytes read(const std::filesystem::path &path, std::size_t maximum)',

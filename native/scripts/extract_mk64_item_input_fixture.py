@@ -5,7 +5,11 @@ import sys
 source=Path(sys.argv[1])
 output=Path(sys.argv[2])
 main=(source/'main.cpp').read_text(encoding='utf-8')
-start=main.index('#ifdef RR64_EXPERIMENTAL_COURSE\n        static std::array<bool, 4> item_was_held{};')
+# Some Windows exports have a blank line between the guard and the declaration.
+held=main.index('        static std::array<bool, 4> item_was_held{};')
+start=main.rindex('#ifdef RR64_EXPERIMENTAL_COURSE',0,held)
+if main[start:held].strip()!='#ifdef RR64_EXPERIMENTAL_COURSE':
+    raise ValueError('Unexpected code before the item input callback')
 end=main.index('#endif',start)+len('#endif')
 edge=main[start:end]
 shims=(source/'rr64_runtime_shims.cpp').read_text(encoding='utf-8')

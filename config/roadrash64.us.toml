@@ -204,6 +204,9 @@ hook = [
     # it. The UI thread writes queued diagnostics; this hook does no file I/O.
     { func = "func_80048544", text = "ctx->r4 = rr64_online_postrace_route_mode(rdram, ctx->r4); \n#ifdef RR64_EXPERIMENTAL_COURSE\nrr64_mk64_items_mode(rdram, (unsigned)ctx->r4);\n#endif\nrr64_rival_engine_mode(rdram, ctx, (unsigned)ctx->r4); rr64_trace_race_end(rdram, ctx->r4, ctx->r31); rr64_thrash_options_mode(ctx->r4); rr64_online_menu_mode_changed(ctx->r4);" },
     { func = "func_80048558", text = "ctx->r4 = rr64_online_postrace_route_mode(rdram, ctx->r4); \n#ifdef RR64_EXPERIMENTAL_COURSE\nrr64_mk64_items_mode(rdram, (unsigned)ctx->r4);\n#endif\nrr64_rival_engine_mode(rdram, ctx, (unsigned)ctx->r4); rr64_online_menu_mode_changed(ctx->r4);" },
+    # Check both destinations before the original code indexes transition flags.
+    { func = "func_80048564", before_vram = 0x800487A0, text = "if (ctx->r3 != ctx->r2) ctx->r3 = rr64_guard_mode_request(rdram, (unsigned)ctx->r2, (unsigned)ctx->r3);" },
+    { func = "func_80048564", before_vram = 0x8004886C, text = "ctx->r5 = rr64_guard_mode_request(rdram, (unsigned)ctx->r4, (unsigned)ctx->r5);" },
     # Preserve the selected bike's normal health in custom rules, not stock cop-mode health.
     { func = "func_8003EF78", before_vram = 0x8003F024, text = "if (rr64_custom_cop_active()) { ctx->f0.u32l = MEM_W(0x4FC, ctx->r16); goto L_8003F054; }" },
     { func = "func_800645E4", before_vram = 0x80064AB8, text = "if (rr64_custom_cop_trick(rdram, ctx->r23)) ctx->r3 = 0;" },
