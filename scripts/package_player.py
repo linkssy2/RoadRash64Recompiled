@@ -24,13 +24,15 @@ DOCUMENTS = frozenset({
     "LEGAL.md", "LICENSE", "RELEASE_NOTES.md", "SHA256SUMS.txt",
     "THIRD_PARTY_NOTICES.md",
 })
-REPLACEABLE = DOCUMENTS | {"README.md", "RoadRash64Recompiled.exe",
-                         "RoadRash64DirectStart.exe",
-                         "RoadRash64Recompiled-x86_64.AppImage"}
+REPLACEABLE = (DOCUMENTS - {"SHA256SUMS.txt"}) | {
+    "README.md", "RoadRash64Recompiled.exe", "RoadRash64DirectStart.exe",
+    "RoadRash64Recompiled-x86_64.AppImage", "docs/BUILD_INFO.json",
+    "docs/PLAYER_PACKAGE.md", "docs/RELEASE_NOTES.md",
+}
 CHECKSUMS = "docs/SHA256SUMS.txt"
 MARKDOWN_LINK = re.compile(r"(!?\[[^\]]*\]\()([^\s)]+)(\))")
-PRIVATE_SUFFIXES = {".rom", ".z64", ".v64", ".n64", ".rtz", ".log", ".dmp", ".sav", ".mp4"}
-PRIVATE_ROOTS = {"mods", "mod_config", "race-packs", "saves", "test-logs", "analysis"}
+PRIVATE_SUFFIXES = {".mpk", ".rom", ".z64", ".v64", ".n64", ".rtz", ".log", ".dmp", ".sav", ".mp4"}
+PRIVATE_ROOTS = {"recompdata", "mods", "mod_config", "race-packs", "saves", "test-logs", "analysis"}
 STATE_FILES = {"general.json", "graphics.json", "controls.json", "sound.json", "mods.json",
                "race_packs.json", "cheats.json", "character-preferences.cfg",
                "local-race-options.cfg", "thrash-race-options.cfg", "achievements.txt"}
@@ -128,9 +130,12 @@ def package_player(manifest_path: Path, destination: Path, archive: Path,
                   "RoadRash64Recompiled-x86_64.AppImage")
     if executable not in names:
         raise ValueError("Unrecognized player package executable.")
+    profile_name = "recomplauncher.json"
+    if any(name.casefold() == profile_name and name != profile_name for name in names):
+        raise ValueError("RecompLauncher profile filename collides.")
     replacements = replacements or {}
     for name, entry in replacements.items():
-        if name not in names or name not in REPLACEABLE or name == "SHA256SUMS.txt":
+        if name not in names or name not in REPLACEABLE:
             raise ValueError(f"Not an allowed replacement: {name}")
         if digest(Path(entry["path"])) != entry["sha256"]:
             raise ValueError(f"Replacement has changed: {name}")
@@ -168,7 +173,7 @@ def package_player(manifest_path: Path, destination: Path, archive: Path,
                     raise ValueError(f"Source entry has changed: {name}")
         destination.mkdir(parents=True)
         for name, entry in sorted(entries.items()):
-            if name == "SHA256SUMS.txt":
+            if names[name] == CHECKSUMS:
                 continue
             target = destination / names[name]
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -184,7 +189,7 @@ def package_player(manifest_path: Path, destination: Path, archive: Path,
             if name == "README.md" or name in DOCUMENTS and name.endswith(".md"):
                 original = target.read_text(encoding="utf-8")
                 updated = rewrite_document(original, name, names)
-                if name == "README.md":
+                if name == "README.md" and "## Folder guide" not in updated.splitlines():
                     updated += ("\n\n## Folder guide\n\n"
                                 "Release notes, controller help, credits, licenses and build details "
                                 "are in [docs](docs/). File checksums in docs/SHA256SUMS.txt "
@@ -198,6 +203,12 @@ def package_player(manifest_path: Path, destination: Path, archive: Path,
                     rewritten.append(names[name])
             if name.endswith(".AppImage"):
                 target.chmod(0o755)
+
+    # Keep an unchanged program paired with its verified original profile
+    # (or none for legacy builds), including when re-supplied by path.
+    if executable in replacements and replacements[executable]["sha256"] != expected[executable]:
+        profile = Path(__file__).resolve().parents[1] / profile_name
+        shutil.copyfile(profile, destination / profile_name)
 
     files = {path.relative_to(destination).as_posix(): digest(path)
              for path in sorted(destination.rglob("*")) if path.is_file()}

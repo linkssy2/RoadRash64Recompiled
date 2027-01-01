@@ -1,10 +1,18 @@
-# Road Rash 64 Recompiled — 1.5.2
+# Road Rash 64 Recompiled — 1.5.3
 
 An unofficial PC recompilation. **Bring your own Road Rash 64 USA v1.0 ROM.**
 Windows and experimental Linux builds require an x86-64 CPU with AVX. AVX2 is optional.
 
 For Apple Silicon Macs running macOS 13 or newer, see the [macOS source build guide](docs/MACOS.md).
 
+<a href="https://recomplauncher.com/game/roadrash64recompiled"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
+## RecompLauncher on Windows and Linux
+
+In builds containing `recomplauncher.json`, select your own USA v1.0 ROM (.z64, .v64, .n64 or a ZIP with one ROM) in Easy Setup. After the game verifies and imports it, Play goes straight to the game. Use Game Settings to adjust graphics, rumble and volume.
+
+Managed play uses the launcher's data folder (`RECOMPLAUNCHER_DATA`), even with portable mode enabled. Standalone saves stay where they are. Cloud Saves covers the `saves/` folder and `achievements.txt`. To bring in standalone progress, close the game, back up both folders and copy those items into the managed data folder before playing.
+
 ## Start playing
 
 1. Extract the complete Windows or Linux package to a writable folder.

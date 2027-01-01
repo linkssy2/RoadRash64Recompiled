@@ -21,7 +21,7 @@ class PlayerPackageTest(unittest.TestCase):
     def tearDown(self):
         self.temporary.cleanup()
 
-    def baseline(self, extra=None, platform="windows"):
+    def baseline(self, extra=None, platform="windows", checksums_path="SHA256SUMS.txt"):
         files = {
             "README.md": b"[Notes](RELEASE_NOTES.md) and RELEASE_NOTES.md; `LICENSE`. See RELEASE_NOTES.md.\n",
             "RELEASE_NOTES.md": b"[Home](README.md) [Notice](licenses/NOTICE.txt)\n",
@@ -30,7 +30,7 @@ class PlayerPackageTest(unittest.TestCase):
             "licenses/NOTICE.txt": b"Exact notice bytes\r\n",
             "tools/mk64-importer/licenses/COPYING.txt": b"Importer license\n",
             "BUILD_INFO.json": b'{"version":"fixture"}\n',
-            "SHA256SUMS.txt": b"old identity\n",
+            checksums_path: b"old identity\n",
         }
         if platform == "windows":
             files.update({"RoadRash64Recompiled.exe": b"MZ-game", "SDL3.dll": b"MZ-dll",
@@ -53,6 +53,22 @@ class PlayerPackageTest(unittest.TestCase):
     def package(self, manifest, **kwargs):
         return package_player(manifest, self.root / "New", self.root / "New.zip", **kwargs)
 
+    def test_repack_current_layout_updates_build_identity_once(self):
+        manifest, _ = self.baseline()
+        prior = self.package(manifest)
+        current = self.root / "staged.json"
+        current.write_text(json.dumps(prior))
+        metadata = self.root / "identity.json"
+        metadata.write_bytes(b'{"version":"new"}')
+        replacement = {"path": str(metadata), "sha256": sha(metadata.read_bytes())}
+        target = self.root / "Final"
+        archive = self.root / "Final.zip"
+        with self.assertRaisesRegex(ValueError, "Not an allowed replacement"):
+            package_player(current, target, archive, {"docs/SHA256SUMS.txt": replacement})
+        package_player(current, target, archive, {"docs/BUILD_INFO.json": replacement})
+        self.assertEqual((target / "docs/BUILD_INFO.json").read_bytes(), metadata.read_bytes())
+        self.assertEqual((target / "README.md").read_text().count("## Folder guide"), 1)
+
     def test_windows_keeps_runtime_and_license_bytes_and_regenerates_identity(self):
         manifest, original = self.baseline()
         old_archive = (self.root / "old.zip").read_bytes()
@@ -74,8 +90,18 @@ class PlayerPackageTest(unittest.TestCase):
             expected, name = line.split("  ", 1)
             self.assertEqual(sha((destination / name).read_bytes()), expected)
         self.assertEqual(old_archive, (self.root / "old.zip").read_bytes())
+        self.assertFalse((destination / "recomplauncher.json").exists())
         self.assertTrue(report["runtimePathsUnchanged"])
         self.assertFalse(report["gameLaunched"])
+
+    def test_repacking_existing_docs_checksums_excludes_the_index_itself(self):
+        index = "docs/SHA256SUMS.txt"
+        manifest, _ = self.baseline(checksums_path=index)
+        report = self.package(manifest)
+        with zipfile.ZipFile(report["archive"]) as output:
+            lines = output.read("New/" + index).decode().splitlines()
+            self.assertEqual(lines, [f"{digest}  {name}" for name, digest in sorted(report["files"].items())
+                                     if name != index])
 
     def test_linux_retains_appimage_permissions_and_dependency_sources(self):
         manifest, original = self.baseline(platform="linux")
@@ -97,6 +123,40 @@ class PlayerPackageTest(unittest.TestCase):
         report = self.package(manifest, replacements={"RoadRash64Recompiled.exe": {"path": str(replacement), "sha256": sha(replacement.read_bytes())}})
         self.assertEqual(report["files"]["RoadRash64Recompiled.exe"], sha(replacement.read_bytes()))
 
+    def test_unchanged_appimage_preserves_matching_profile(self):
+        profile = b'{"format":1,"name":"Existing build"}'
+        manifest, _ = self.baseline({"recomplauncher.json": profile}, platform="linux")
+        report = self.package(manifest)
+        self.assertEqual(report["files"]["recomplauncher.json"], sha(profile))
+
+    def test_resupplying_same_legacy_executable_does_not_enable_setup(self):
+        manifest, original = self.baseline()
+        name = "RoadRash64Recompiled.exe"
+        path = self.root / name
+        path.write_bytes(original[name])
+        report = self.package(manifest, replacements={
+            name: {"path": str(path), "sha256": sha(original[name])},
+        })
+        self.assertNotIn("recomplauncher.json", report["files"])
+
+    def test_new_builds_ship_current_profile_beside_both_programs(self):
+        profile = Path(__file__).resolve().parents[1] / "recomplauncher.json"
+        data = json.loads(profile.read_bytes())
+        for platform, program in [("windows", "RoadRash64Recompiled.exe"),
+                                  ("linux", "RoadRash64Recompiled-x86_64.AppImage")]:
+            with self.subTest(platform=platform):
+                self.assertIn(program, data["prepare"]["program"])
+                self.assertIn(program, data["start"]["program"])
+                manifest, _ = self.baseline(platform=platform)
+                build = self.root / program
+                build.write_bytes(b"new runtime")
+                report = package_player(manifest, self.root / platform, self.root / (platform + ".zip"),
+                                        {program: {"path": str(build), "sha256": sha(build.read_bytes())}})
+                with zipfile.ZipFile(report["archive"]) as output:
+                    self.assertEqual(output.read(platform + "/recomplauncher.json"), profile.read_bytes())
+                    self.assertEqual(report["files"]["recomplauncher.json"], sha(profile.read_bytes()))
+                (self.root / "old.zip").unlink()
+
     def test_altered_archive_and_existing_output_are_rejected(self):
         manifest, _ = self.baseline()
         self.package(manifest)
@@ -109,7 +169,8 @@ class PlayerPackageTest(unittest.TestCase):
 
     def test_private_data_and_path_collisions_are_rejected_before_writing(self):
         for name in ("general.json", "controls.json.bak", "saves/player.sav", "race-packs/mk64/course.bin",
-                     "music/song.flac", "runtime.log", "user.z64", "docs/LICENSE"):
+                     "music/song.flac", "runtime.log", "user.z64", "docs/LICENSE", "user.mpk",
+                     "recompdata/game.bin", "RecompLauncher.json"):
             with self.subTest(name=name):
                 manifest, _ = self.baseline({name: b"private or colliding"})
                 with self.assertRaises(ValueError):

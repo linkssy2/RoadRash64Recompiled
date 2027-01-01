@@ -1,0 +1,272 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Road Rash 64 Recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Road Rash 64 USA v1.0 ROM",
+      "help": "Choose your own unmodified .z64, .n64 or .v64 ROM, or a ZIP containing one ROM.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "z64",
+            "n64",
+            "v64",
+            "zip"
+          ]
+        }
+      ],
+      "check": {
+        "ids": [
+          "NROE"
+        ]
+      },
+      "dumps": [
+        {
+          "name": "USA v1.0 (.z64)",
+          "size": 33554432,
+          "crc32": "600b3988"
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": [
+      "RoadRash64Recompiled.exe",
+      "RoadRash64Recompiled-x86_64.AppImage"
+    ],
+    "args": [
+      "--recomplauncher-prepare"
+    ],
+    "env": {
+      "RR64_SETUP_ROM": "{input:game}"
+    },
+    "keeps_copy": true,
+    "done": [
+      "{data}/rr64.n64.us.1.0.z64"
+    ],
+    "label": "Verify and import your Road Rash 64 ROM"
+  },
+  "start": {
+    "program": [
+      "RoadRash64Recompiled.exe",
+      "RoadRash64Recompiled-x86_64.AppImage"
+    ],
+    "args": [
+      "--skip-launcher"
+    ],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/saves/",
+    "{data}/achievements.txt"
+  ],
+  "config": [
+    {
+      "id": "graphics",
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/graphics.json"
+        }
+      ]
+    },
+    {
+      "id": "general",
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/general.json"
+        }
+      ]
+    },
+    {
+      "id": "sound",
+      "format": "json",
+      "file": [
+        {
+          "path": "{data}/sound.json"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "rr64_draw_distance",
+      "in": "graphics",
+      "label": "Draw Distance",
+      "group": "Graphics",
+      "defaults": {
+        "rr64_draw_distance": "100"
+      },
+      "slider": {
+        "key": "rr64_draw_distance",
+        "min": 0,
+        "max": 100,
+        "step": 5
+      }
+    },
+    {
+      "id": "rr64_max_lod",
+      "in": "graphics",
+      "label": "Maximum Rider Detail",
+      "group": "Graphics",
+      "defaults": {
+        "rr64_max_lod": "true"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rr64_max_lod": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rr64_max_lod": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rr64_remove_distance_fog",
+      "in": "graphics",
+      "label": "Remove Distance Fog",
+      "group": "Graphics",
+      "defaults": {
+        "rr64_remove_distance_fog": "false"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rr64_remove_distance_fog": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rr64_remove_distance_fog": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rr64_extended_horizon_haze",
+      "in": "graphics",
+      "label": "Extended Horizon Haze",
+      "group": "Graphics",
+      "defaults": {
+        "rr64_extended_horizon_haze": "true"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rr64_extended_horizon_haze": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rr64_extended_horizon_haze": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rr64_full_quadrant_hud",
+      "in": "graphics",
+      "label": "Full 3–4 Player HUD",
+      "group": "Graphics",
+      "defaults": {
+        "rr64_full_quadrant_hud": "false"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rr64_full_quadrant_hud": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rr64_full_quadrant_hud": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rr64_controller_rumble_enabled",
+      "in": "general",
+      "label": "Controller Rumble",
+      "group": "Controls",
+      "defaults": {
+        "rr64_controller_rumble_enabled": "true"
+      },
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "rr64_controller_rumble_enabled": "false"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "rr64_controller_rumble_enabled": "true"
+          }
+        }
+      ]
+    },
+    {
+      "id": "main_volume",
+      "in": "sound",
+      "label": "Main Volume",
+      "group": "Audio",
+      "defaults": {
+        "main_volume": "100"
+      },
+      "slider": {
+        "key": "main_volume",
+        "min": 0,
+        "max": 100,
+        "step": 1
+      }
+    }
+  ],
+  "folders": {
+    "mods": [
+      {
+        "path": "{data}/mods"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{data}/logs"
+      }
+    ]
+  },
+  "actions": [
+    {
+      "id": "mods",
+      "label": "Open Mods Folder",
+      "open": "mods"
+    }
+  ],
+  "system": {
+    "minimum": {
+      "cpu": "x86-64 CPU with AVX"
+    },
+    "notes": "AVX2 is optional."
+  },
+  "exit_codes": {
+    "20": "Choose your own Road Rash 64 USA v1.0 ROM and run setup again.",
+    "21": "Could not prepare the game files. Check the data folder and available disk space."
+  }
+}

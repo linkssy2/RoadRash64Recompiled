@@ -1,9 +1,11 @@
-# Road Rash 64 Recompiled 1.5.2
+# Road Rash 64 Recompiled 1.5.3
 
-- Fixed a crash when selecting Big Game Co-op during an active online session. Offline A and Start still open co-op normally. This addresses a reproduced path to the failure in [#51](https://github.com/linkssy2/RoadRash64Recompiled/issues/51).
-- The game now rejects invalid mode changes before leaving the current screen. If a loading destination is invalid, it can recover to the main menu.
-- Added Apple Silicon build support from [ClickClick5's PR #47](https://github.com/linkssy2/RoadRash64Recompiled/pull/47), including an optional MK64 importer. The source package includes the macOS build guide. No Mac binary is included.
+- RecompLauncher can import your Road Rash 64 USA v1.0 ROM and start the game directly. The included profile exposes seven settings and identifies the save and achievement files for backup and restore.
+- Standalone Windows and Linux players can select **Updates** to check GitHub and GitLab. The game opens a release page for manual download. If one host is unavailable, the other can still provide the update. RecompLauncher handles updates for installations it manages.
+- Windows and Linux include the same setup profile. Keep `recomplauncher.json` next to the executable or AppImage.
 
-Use the **Win64** ZIP on Windows x64 or the **Linux-Experimental** ZIP on Linux x64. The source ZIP is for compiling the game. Existing Extreme Traffic settings and network protocol 72 are unchanged.
+## Installing or upgrading
 
-Supply your own Road Rash 64 USA v1.0 ROM. Optional MK64 conversion requires your own supported Mario Kart 64 USA ROM. The downloads exclude ROMs, converted courses and save files.
+Download **Win64** for Windows x64 or **Linux-Experimental** for Linux x64. Both require AVX. Back up your data and extract the complete ZIP into a new writable folder. On Linux, make the AppImage executable. Standalone v1.5.2 players need to download this upgrade manually. Keep your previous installation until you have verified your settings, saves and imported race packs.
+
+Supply your own Road Rash 64 USA v1.0 ROM. Optional MK64 conversion requires your own supported Mario Kart 64 USA ROM. Apple Silicon users can build from the source ZIP using the macOS guide. Network protocol 72 is unchanged.

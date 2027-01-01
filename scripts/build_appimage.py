@@ -42,6 +42,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,6 +54,7 @@ ASSETS = NATIVE_BUILD / "bin" / "assets"
 ICON_SOURCE = ROOT / "native" / "assets" / "RoadRashIcon.png"
 APPDIR = NATIVE_BUILD / "AppDir"
 TOOLS_DIR = NATIVE_BUILD / "appimage-tools"
+TOOL_CACHE = ROOT / "build" / "appimage-tools"
 OUTPUT = NATIVE_BUILD / "RoadRash64Recompiled-x86_64.AppImage"
 
 LINUXDEPLOY_URL = "https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
@@ -83,11 +85,26 @@ Terminal=false
 
 
 def download(url: str, dest: Path) -> None:
-    if not dest.exists():
+    """Seed a fresh build from the project cache. Never execute unverified bytes."""
+    def verify(path: Path) -> None:
+        if hashlib.sha256(path.read_bytes()).hexdigest() != TOOL_HASHES[url]:
+            raise RuntimeError(f"Packaging tool checksum mismatch for {dest.name}. "
+                               f"Restore the pinned file in {TOOL_CACHE} and retry in a clean build.")
+
+    if dest.exists():
+        verify(dest)
+    else:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["curl", "--fail", "--location", "--retry", "3", "-o", str(dest), url], check=True)
-    if hashlib.sha256(dest.read_bytes()).hexdigest() != TOOL_HASHES[url]:
-        raise RuntimeError(f"Packaging tool checksum mismatch: {dest}")
+        cached = TOOL_CACHE / dest.name
+        with tempfile.TemporaryDirectory(dir=dest.parent) as scratch:
+            pending = Path(scratch) / dest.name
+            if cached.is_file():
+                shutil.copyfile(cached, pending)
+            else:
+                subprocess.run(["curl", "--fail", "--location", "--retry", "3",
+                                "-o", str(pending), url], check=True)
+            verify(pending)
+            pending.replace(dest)
     dest.chmod(dest.stat().st_mode | stat.S_IEXEC)
 
 
@@ -98,7 +115,7 @@ def original_libraries() -> dict[str, Path]:
     if "not found" in listing:
         raise RuntimeError(listing)
     return {name: Path(path).resolve() for name, path in
-            re.findall(r"^\s*(\S+) => (/\S+) \(", listing, re.M)}
+            re.findall(r"^\s*(\S+) => (/.+?) \(0x[0-9A-Fa-f]+\)$", listing, re.M)}
 
 
 def copy_importer(manifest_path: Path) -> None:
@@ -181,6 +198,12 @@ def main() -> None:
 
     print("Replacing patchelf-modified libraries with pristine copies...")
     lib_dir = APPDIR / "usr" / "lib"
+    # linuxdeploy can skip these when the build tree contains spaces.
+    for name, source in originals.items():
+        if re.fullmatch(r"lib(?:avformat|avcodec|swresample|avutil)\.so\.\d+", name):
+            target = lib_dir / name
+            if not target.exists() and not target.is_symlink():
+                shutil.copy2(source, target)
     missing = []
     for so_file in sorted(lib_dir.glob("*.so*")):
         pristine = originals.get(so_file.name)
@@ -210,6 +233,7 @@ def main() -> None:
     # Also restore the pristine executable: avoid whatever patchelf did to it too.
     shutil.copy2(BINARY, APPDIR / "usr" / "bin" / BINARY.name)
 
+    shutil.copy2(ROOT / "recomplauncher.json", APPDIR / "recomplauncher.json")
     apprun_path = APPDIR / "AppRun"
     apprun_path.unlink(missing_ok=True)
     apprun_path.write_text(APPRUN)

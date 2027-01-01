@@ -1,4 +1,6 @@
-#include "rr64_controller_mappings.hpp"
+#include "rr64_controller_mappings.hpp"
+#include "rr64_release_check.hpp"
+#include "rr64_recomplauncher.hpp"
 #include "rr64_custom_cop.hpp"
 #include "recompui/startup_diagnostics.h"
 #include "rr64_popup_input.hpp"
@@ -146,7 +148,7 @@
 #include "rr64_experimental_course.hpp"
 #endif
 
-constexpr const char* kVersion = "1.5.2";
+constexpr const char* kVersion = "1.5.3";
 constexpr uint64_t kRoadRash64UsXxh3 = 0x517F53BCD9D13BF2ULL;
 constexpr const char* kProgramName = "ROAD RASH 64 RECOMPILED";
 constexpr const char* kRemoveDistanceFogOption = "rr64_remove_distance_fog";
@@ -514,7 +516,8 @@ std::filesystem::path executable_directory() {
 // /Applications, so there it belongs with the saves and settings in
 // Application Support (or beside the bundle when portable.txt is present;
 // get_app_folder_path decides).
-std::filesystem::path user_content_directory() {
+std::filesystem::path user_content_directory() {
+    if (!rr64::launcher::data().empty()) return rr64::launcher::data();
 #ifdef __APPLE__
     return recompui::file::get_app_folder_path();
 #else
@@ -681,9 +684,14 @@ void rr64_terminate_handler() {
 }
 #endif
 
-void initialize_runtime_diagnostics() {
+void initialize_runtime_diagnostics() {
+    const auto& data = rr64::launcher::data();
+    if (!data.empty() && detailed_diagnostics_enabled()) {
+        std::error_code ec;
+        std::filesystem::create_directories(data / "logs", ec);
+    }
 #ifdef _WIN32
-    g_runtime_log_path = executable_directory() / "RoadRash64Recompiled-runtime.log";
+    g_runtime_log_path = (data.empty() ? executable_directory() : data / "logs") / "RoadRash64Recompiled-runtime.log";
     FILE* opened = detailed_diagnostics_enabled() ? _wfsopen(g_runtime_log_path.c_str(), L"w", _SH_DENYNO) : nullptr;
     if (opened != nullptr) {
         g_runtime_log = opened;
@@ -703,7 +711,7 @@ void initialize_runtime_diagnostics() {
     }
     g_runtime_log = detailed_diagnostics_enabled() ? std::fopen(g_runtime_log_path.string().c_str(), "w") : nullptr;
 #else
-    g_runtime_log_path = std::filesystem::current_path() / "RoadRash64Recompiled-runtime.log";
+    g_runtime_log_path = (data.empty() ? std::filesystem::current_path() : data / "logs") / "RoadRash64Recompiled-runtime.log";
     // Normal releases do not create a session log; capture is explicitly opt-in.
     g_runtime_log = detailed_diagnostics_enabled() ? std::fopen(g_runtime_log_path.string().c_str(), "w") : nullptr;
 #endif
@@ -2068,7 +2076,7 @@ void reorder_texture_packs(recomp::mods::ModContext&) {
 void init_recompui_config() {
     rr64_log("[RR64-STAGE] Initializing RecompFrontend configuration tabs.\n");
 
-    const auto config_dir = recompui::file::get_app_folder_path();
+    const auto config_dir = recomp::get_config_path();
     if (!config_dir.empty()) {
         std::error_code ec;
         std::filesystem::create_directories(config_dir, ec);
@@ -2351,6 +2359,46 @@ void configure_frontend_theme() {
     theme::set_typography_preset(theme::Typography::Body, 20.0f, 0.0f, 400);
 }
 
+// Network work stays off the render thread. Only the launcher callback touches UI.
+std::future<rr64::updates::Result> release_check;
+recompui::GameOption* update_option = nullptr;
+
+void check_releases() {
+    if (release_check.valid() || rr64::updates::managed()) return;
+    try {
+        release_check = std::async(std::launch::async, [] {
+#ifdef _WIN32
+            return rr64::updates::check(kVersion, rr64::updates::win_suffix);
+#else
+            return rr64::updates::check(kVersion, rr64::updates::linux_suffix);
+#endif
+        });
+        update_option->set_title("Checking...");
+    } catch (const std::exception&) {
+        recompui::open_notification("Updates", "Unable to start the check. Please retry.");
+    }
+}
+
+void finish_release_check() {
+    if (!release_check.valid() || release_check.wait_for(std::chrono::seconds(0)) != std::future_status::ready ||
+        recompui::is_prompt_open() || !recompui::is_context_shown(recompui::get_launcher_context_id())) return;
+    update_option->set_title("Updates");
+    rr64::updates::Result result;
+    try {
+        result = release_check.get();
+    } catch (const std::exception&) {
+        result.message = "Update check unavailable. Please retry later.";
+    }
+    if (result.page.empty()) {
+        recompui::open_info_prompt("Updates", result.message, "Back", [] {});
+    } else {
+        recompui::open_choice_prompt("Update available", result.message, "Open release", "Back",
+            [page = result.page] {
+                if (!SDL_OpenURL(page.c_str())) recompui::message_box(page.c_str());
+            }, [] {});
+    }
+}
+
 void on_launcher_init(recompui::LauncherMenu* menu) {
     g_launcher_init_seen = true;
     rr64_log("[RR64-STAGE] RecompFrontend launcher initialization callback entered.\n");
@@ -2395,6 +2443,12 @@ void on_launcher_init(recompui::LauncherMenu* menu) {
     );
     game_options->add_start_game_or_load_rom_option("Select Game ROM", "Start Game")->get_label()->set_white_space(recompui::WhiteSpace::Nowrap);
     game_options->add_settings_option("Settings")->get_label()->set_white_space(recompui::WhiteSpace::Nowrap);
+#if defined(_WIN64) || (defined(__linux__) && defined(__x86_64__))
+    if (!rr64::updates::managed()) {
+        update_option = game_options->add_option("Updates", check_releases);
+        update_option->get_label()->set_white_space(recompui::WhiteSpace::Nowrap);
+    }
+#endif
     game_options->add_exit_option("Exit")->get_label()->set_white_space(recompui::WhiteSpace::Nowrap);
 
     game_options->set_width(stored_rom_valid ? 320.0f : 400.0f);
@@ -2409,14 +2463,15 @@ void on_launcher_init(recompui::LauncherMenu* menu) {
     // point where both are ready; creating the online context during config
     // registration dereferences an uninitialized RmlUi interface at startup.
     rr64::online_menu::initialize_ui();
-    rr64::local_race_options::initialize(recompui::file::get_app_folder_path());
-    rr64::character_preferences::initialize(recompui::file::get_app_folder_path());
-    rr64::rider_skin_preferences::initialize(recompui::file::get_app_folder_path());
+    rr64::local_race_options::initialize(recomp::get_config_path());
+    rr64::character_preferences::initialize(recomp::get_config_path());
+    rr64::rider_skin_preferences::initialize(recomp::get_config_path());
     rr64::achievements::initialize_toast_ui();
 }
 
 void on_launcher_update(recompui::LauncherMenu*) {
     if (rr64::mk64_import::busy()) return;
+    finish_release_check();
     // Run unattended start from the frontend's render/UI thread, matching the
     // normal launcher option callback. Starting from update_gfx races RmlUi's
     // element traversal because that callback belongs to the SDL event thread.
@@ -2872,7 +2927,12 @@ extern "C" void rr64_record_interpolation_workload(
 
 #include "rr64_sync_log.hpp"
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) {
+    // Easy Setup must finish before graphics, audio, logging or online services start.
+    if (argc >= 2 && std::strcmp(argv[1], "--recomplauncher-prepare") == 0) {
+        return rr64::launcher::prepare(supported_games.front().stored_filename(), kRoadRash64UsXxh3);
+    }
+    if (!rr64::launcher::data().empty() && !rr64::launcher::data().is_absolute()) return 21;
     if(argc>=2 && std::strcmp(argv[1],"--replay-case")==0){
         if(argc!=4 && argc!=5)return EXIT_FAILURE;
         if(argc==5 && std::strcmp(argv[4],"--live-baseline")!=0)return EXIT_FAILURE;
@@ -2955,7 +3015,8 @@ int main(int argc, char** argv) {
     // Use the same redistributable-font approach as established RecompFrontend
     // releases instead of copying a font from the local Windows installation.
     recompui::register_primary_font("LatoLatin-Regular.ttf", "LatoLatin");
-    const auto app_folder = recompui::file::get_app_folder_path();
+    const auto app_folder = rr64::launcher::data().empty() ?
+        recompui::file::get_app_folder_path() : rr64::launcher::data();
 #ifdef _WIN32
     rr64_log("[RR64-STAGE] App/config folder: " RR64_PATH_FORMAT "\n", app_folder.c_str());
 #else

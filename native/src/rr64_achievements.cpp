@@ -27,6 +27,7 @@
 #include "recompui/config.h"
 #include "recompui/recompui.h"
 #include "util/file.h"
+#include "librecomp/game.hpp"
 #include "elements/ui_config_page.h"
 #include "elements/ui_element.h"
 #include "elements/ui_image.h"
@@ -163,7 +164,7 @@ std::atomic_bool g_hide_toast_requested{false};
 std::filesystem::path g_progress_path;
 
 std::filesystem::path progress_path() {
-    return recompui::file::get_app_folder_path() / "achievements.txt";
+    return recomp::get_config_path() / "achievements.txt";
 }
 
 std::string badge_resource_name(std::size_t index) {
